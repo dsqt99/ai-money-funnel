@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HHTech | Affiliate Plan &amp; Revenue Command Center</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta
+      name="description"
+      content="Bảng kế hoạch 10 đối tác Affiliate hoa hồng cao, nơi lấy link đối tác chính thức, lịch 20 video Cinema Pro v2 và điều khiển đồng bộ 6 kênh Postiz."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/fonts.css" />
+    <link rel="stylesheet" href="/plan.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Bỏ qua tới nội dung chính</a>
+    <div class="film-grain" aria-hidden="true"></div>
+
+    <header class="topbar-wrap">
+      <div class="container topbar">
+        <div class="topbar-left">
+          <a class="brand-mark" href="/" aria-label="Quay về HHTech Funnel">
+            <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <rect width="64" height="64" rx="16" fill="#0C0F16" />
+              <rect x="2" y="2" width="60" height="60" rx="14" stroke="#263042" stroke-width="2" />
+              <path d="M19 18V46M45 18V46M19 32H45" stroke="#F8FAFC" stroke-width="5" stroke-linecap="square" />
+              <circle cx="45" cy="18" r="4" fill="#10B981" />
+            </svg>
+            <div class="brand-text">
+              <span class="brand-title">HHTECH</span>
+              <span class="brand-sub">AFFILIATE COMMAND</span>
+            </div>
+          </a>
+
+          <nav class="section-nav" aria-label="Điều hướng phần">
+            <a href="#catalog">10 Đối Tác Hoa Hồng Cao</a>
+            <a href="#roadmap">Lịch 20 Video</a>
+            <a href="#workflow">Quy Trình 3 Bước</a>
+          </nav>
+        </div>
+
+        <div class="topbar-right">
+          <a class="btn-ghost" href="/">Trang phễu chính</a>
+          <a class="btn-ghost" href="/admin">Admin Console</a>
+          <button type="button" class="btn-admin" id="admin-auth-btn">
+            <span class="status-dot" id="admin-status-dot" aria-hidden="true"></span>
+            <span id="admin-auth-label">Mở khóa Admin</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="container page-main">
+      <!-- Hero & Connected Channels Strip -->
+      <section class="command-hero">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span>6 KÊNH POSTIZ ĐÃ KẾT NỐI TRỰC TIẾP</span>
+          </div>
+          <h1>Trung tâm Điều hành Kế hoạch Affiliate &amp; Video Cinema Pro v2</h1>
+          <p class="hero-desc">
+            Tổng hợp 10 sản phẩm Affiliate hoa hồng cao nhất ngách AI &amp; Quant, chỉ rõ trang đăng ký lấy link, quản lý chuyển hướng <code>/go/&lt;slug&gt;</code> và bấm kích hoạt render video 6 kênh từ một màn hình duy nhất.
+          </p>
+        </div>
+
+        <div class="channels-panel">
+          <div class="channels-head">
+            <span class="mono-label">ACTIVE POSTIZ CHANNELS</span>
+            <span class="channels-count tabular" id="channels-count">6 / 6 LIVE</span>
+          </div>
+          <div class="channel-pills" id="channel-pills"></div>
+          <p class="channels-note" id="admin-mode-hint">
+            Khu vực quản trị nội bộ HHTech — yêu cầu phiên đăng nhập Admin.
+          </p>
+        </div>
+      </section>
+
+      <!-- KPI Strip -->
+      <section class="kpi-grid" aria-label="Chỉ số tổng quan">
+        <article class="kpi-card">
+          <span class="kpi-label">ĐỐI TÁC HOA HỒNG CAO</span>
+          <strong class="kpi-value tabular" id="kpi-partners">10</strong>
+          <span class="kpi-sub">Crypto · Forex/Prop · Automation · GPU</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">KỊCH BẢN CINEMA PRO V2</span>
+          <strong class="kpi-value tabular" id="kpi-videos">20</strong>
+          <span class="kpi-sub">Hook 1.8s + BGM/SFX + Viral Captions</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">LINK ĐÃ GẮN ĐÍCH THẬT</span>
+          <strong class="kpi-value tabular" id="kpi-configured">0 / 10</strong>
+          <span class="kpi-sub">Tự chuyển hướng 302 qua /go/&lt;slug&gt;</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">TỔNG CLICK ĐO ĐƯỢC</span>
+          <strong class="kpi-value tabular" id="kpi-clicks">--</strong>
+          <span class="kpi-sub" id="kpi-clicks-sub">Mở khóa Admin để xem thống kê real-time</span>
+        </article>
+      </section>
+
+      <!-- Section 1: 10 High-Paying Affiliate Catalog -->
+      <section id="catalog" class="section-block">
+        <div class="section-header">
+          <div>
+            <span class="mono-label">01 / PARTNER CATALOG &amp; SIGNUP PORTALS</span>
+            <h2>10 Sản phẩm Affiliate kiếm nhiều tiền &amp; Nơi lấy link</h2>
+          </div>
+          <div class="filter-bar" id="category-filters" role="group" aria-label="Lọc nhóm đối tác"></div>
+        </div>
+
+        <div class="notice-banner" id="catalog-notes"></div>
+
+        <div class="catalog-grid" id="catalog-grid">
+          <div class="loading-state">Đang tải danh mục 10 đối tác Affiliate...</div>
+        </div>
+      </section>
+
+      <!-- Section 2: 20-Video Production Roadmap -->
+      <section id="roadmap" class="section-block">
+        <div class="section-header roadmap-header">
+          <div>
+            <span class="mono-label">02 / 20-DAY VIDEO ROADMAP</span>
+            <h2>Kế hoạch 20 Video Affiliate &amp; Phễu HHTech</h2>
+          </div>
+
+          <div class="roadmap-controls">
+            <div class="control-group">
+              <label for="search-input" class="sr-only">Tìm kiếm video theo tiêu đề hoặc mã plan</label>
+              <input
+                id="search-input"
+                type="search"
+                class="text-input"
+                placeholder="Tìm mã plan, chủ đề, từ khóa..."
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="control-group">
+              <label for="utm-channel-select" class="utm-label">Xem trước UTM kênh:</label>
+              <select id="utm-channel-select" class="select-input">
+                <option value="youtube">YouTube Shorts</option>
+                <option value="tiktok">TikTok</option>
+                <option value="facebook">Facebook Reels</option>
+                <option value="threads">Threads</option>
+                <option value="x">X (Twitter)</option>
+                <option value="instagram">Instagram</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="filter-bar tag-filter-bar" id="tag-filters" role="group" aria-label="Lọc theo Tag Postiz"></div>
+
+        <div class="roadmap-list" id="roadmap-list">
+          <div class="loading-state">Đang tải lịch 20 video Cinema Pro v2...</div>
+        </div>
+      </section>
+
+      <!-- Section 3: 3-Step Execution Playbook -->
+      <section id="workflow" class="section-block">
+        <div class="section-header">
+          <div>
+            <span class="mono-label">03 / OPERATOR PLAYBOOK</span>
+            <h2>Quy trình 3 bước chạy máy in hoa hồng</h2>
+          </div>
+        </div>
+
+        <div class="steps-grid">
+          <article class="step-card">
+            <span class="step-num tabular">01</span>
+            <h3>Đăng ký lấy link đối tác</h3>
+            <p>
+              Ưu tiên mở trước 3 mỏ vàng hoa hồng lớn nhất: <strong>Exness</strong> (tới 40% spread trọn đời), <strong>Bybit / OKX</strong> (30%–50% phí GD) và <strong>Make / n8n / Vietnix</strong> (17%–35% recurring).
+            </p>
+          </article>
+          <article class="step-card">
+            <span class="step-num tabular">02</span>
+            <h3>Dán link vào ô trên giao diện</h3>
+            <p>
+              Mở khóa Admin, dán link Affiliate của bạn vào đúng thẻ sản phẩm rồi bấm <strong>Lưu link</strong>. Mọi link cũ/mới trên YouTube, TikTok, Facebook, Threads, X, Instagram qua <code>/go/&lt;slug&gt;</code> tự đổi đích ngay lập tức.
+            </p>
+          </article>
+          <article class="step-card">
+            <span class="step-num tabular">03</span>
+            <h3>Bấm Sản xuất Video lên 6 kênh</h3>
+            <p>
+              Bấm <strong>Sản xuất Video</strong> ở bất kỳ dòng nào trong 20 kịch bản. Hệ thống tự chạy <code>vLLM → Z-Image → VieNeu TTS → Cinema Pro v2 → Postiz</code> và tạo sẵn bản nháp có đủ Tag màu + UTM trên cả 6 kênh.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Admin Unlock Modal -->
+    <div class="modal-backdrop" id="admin-modal" hidden aria-hidden="true">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
+        <div class="modal-header">
+          <div>
+            <span class="mono-label">SECURE COOKIE SESSION</span>
+            <h2 id="admin-modal-title">Mở khóa quyền quản trị</h2>
+          </div>
+          <button type="button" class="btn-icon" id="admin-modal-close" aria-label="Đóng hộp thoại">
+            &times;
+          </button>
+        </div>
+        <form id="admin-login-form" class="modal-body">
+          <p class="modal-hint">
+            Nhập <code>ADMIN_API_KEY</code> (trong file <code>.env</code> của dự án). Phiên đăng nhập được lưu bằng HttpOnly Cookie an toàn trong 4 giờ.
+          </p>
+          <label for="admin-key-input" class="input-label">Admin API Key</label>
+          <input
+            id="admin-key-input"
+            type="password"
+            class="text-input full-width"
+            placeholder="Nhập ADMIN_API_KEY..."
+            required
+            autocomplete="current-password"
+          />
+          <p class="form-error" id="admin-login-error" hidden></p>
+          <div class="modal-actions">
+            <button type="button" class="btn-ghost" id="admin-cancel-btn">Hủy</button>
+            <button type="submit" class="btn-primary" id="admin-submit-btn">Xác nhận mở khóa</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Live Toast Notification -->
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+    <script src="/plan.js" defer></script>
+  </body>
+</html>

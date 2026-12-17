@@ -1,0 +1,434 @@
+{
+  "name": "01. Quant AI Tech -> Ingest to Queue",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 30 6 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Schedule (Daily 06:30)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "29a7d27a-3703-46f3-8099-691c496fccdd"
+    },
+    {
+      "parameters": {},
+      "name": "Manual Trigger (Test Dev)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "id": "ffc4195c-a4a0-434d-9beb-8f3d63aea576"
+    },
+    {
+      "name": "Fetch Quant Feeds",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Reads quant-AI tech feeds (arXiv q-fin, quant blogs, curated GitHub repos) into candidate items.\n// shortcut: regex RSS/Atom parsing, not a full XML parser; switch a feed to the RSS Read node if it starts returning 0 items.\nconst REPOS = [\n  'TauricResearch/TradingAgents', 'microsoft/qlib', 'microsoft/RD-Agent', 'AI4Finance-Foundation/FinRL',\n  'amazon-science/chronos-forecasting', 'Nixtla/neuralforecast', 'nautechsystems/nautilus_trader',\n  'polakowo/vectorbt', 'kernc/backtesting.py', 'freqtrade/freqtrade', 'hummingbot/hummingbot', 'thinh-vu/vnstock',\n];\nconst ARXIV = 'http://export.arxiv.org/api/query?sortBy=submittedDate&sortOrder=descending&max_results=25&search_query=';\nconst FEEDS = [\n  { src: 'arXiv q-fin.TR', kind: 'paper', url: ARXIV + 'cat:q-fin.TR' },\n  { src: 'arXiv q-fin.CP', kind: 'paper', url: ARXIV + 'cat:q-fin.CP' },\n  { src: 'arXiv q-fin.ST', kind: 'paper', url: ARXIV + 'cat:q-fin.ST' },\n  { src: 'Quantpedia', kind: 'blog', url: 'https://quantpedia.com/feed/' },\n  { src: 'QuantInsti', kind: 'blog', url: 'https://blog.quantinsti.com/rss/' },\n  { src: 'Quant Journey', kind: 'blog', url: 'https://quantjourney.substack.com/feed' },\n  { src: 'Jane Street', kind: 'blog', url: 'https://blog.janestreet.com/feed.xml' },\n  ...REPOS.map(r => ({ src: 'GitHub ' + r, kind: 'repo', repo: r, url: `https://github.com/${r}/releases.atom` })),\n];\n// Papers and blogs must be about AI/ML; repos are curated, so they always pass.\nconst AI_RE = /\\b(machine learning|deep learning|neural|transformers?|LLMs?|large language|language models?|reinforcement learning|agentic|AI agents?|trading agents?|foundation models?|GPT|diffusion models?|graph neural|XGBoost|gradient boosting|LSTM|generative|time[- ]series forecasting)\\b/i;\nconst isAI = text => AI_RE.test(text) || /\\bAI\\b/.test(text); // \"AI\" case-sensitive so \"aid\"/\"said\" never match\nconst MAX_AGE_DAYS = 7;\n\nconst decode = s => String(s || '')\n  .replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, '$1')\n  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#0?39;/g, \"'\")\n  .replace(/&#8217;/g, \"'\").replace(/&#8230;/g, '...').replace(/&#038;/g, '&').replace(/&amp;/g, '&');\nconst strip = s => decode(s).replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\nconst tag = (block, name) => {\n  const m = block.match(new RegExp(`<${name}\\\\b[^>]*>([\\\\s\\\\S]*?)</${name}>`, 'i'));\n  return m ? m[1] : '';\n};\n\nfunction parseFeed(xml) {\n  const blocks = xml.match(/<(item|entry)\\b[\\s\\S]*?<\\/\\1>/gi) || [];\n  return blocks.map(b => {\n    const altLink = b.match(/<link\\b[^>]*rel=[\"']alternate[\"'][^>]*href=[\"']([^\"']+)[\"']/i)\n      || b.match(/<link\\b[^>]*href=[\"']([^\"']+)[\"']/i);\n    return {\n      title: strip(tag(b, 'title')),\n      link: decode(altLink ? altLink[1] : tag(b, 'link')).trim(),\n      summary: strip(tag(b, 'summary') || tag(b, 'description') || tag(b, 'content')).slice(0, 3000),\n      published: tag(b, 'pubDate') || tag(b, 'published') || tag(b, 'updated') || tag(b, 'dc:date'),\n    };\n  });\n}\n\nconst now = Date.now();\nconst out = [];\nconst seenRepo = new Set();\nfor (const f of FEEDS) {\n  let xml = '';\n  try {\n    xml = await this.helpers.httpRequest({\n      url: f.url, json: false, timeout: 20000,\n      headers: { 'User-Agent': 'Mozilla/5.0 (n8n quant-ai feed reader)' },\n    });\n  } catch (e) {\n    continue; // one dead feed must not stop the run\n  }\n  for (const it of parseFeed(String(xml))) {\n    if (!it.title || !it.link) continue;\n    const ts = Date.parse(decode(it.published).trim());\n    const ageDays = isNaN(ts) ? 999 : (now - ts) / 86400000;\n    if (f.kind === 'repo') {\n      // One deep dive per repo; the newest release is the one shown.\n      if (seenRepo.has(f.repo)) continue;\n      seenRepo.add(f.repo);\n      out.push({ json: {\n        item_key: 'quant:repo:' + f.repo.toLowerCase(), kind: 'repo', source: f.src, repo_slug: f.repo,\n        title: f.repo + ' ' + it.title, link: 'https://github.com/' + f.repo, release_url: it.link,\n        summary: it.summary, published_ts: isNaN(ts) ? 0 : ts,\n      } });\n      continue;\n    }\n    if (ageDays > MAX_AGE_DAYS) continue;\n    if (!isAI(it.title + ' ' + it.summary)) continue;\n    const link = it.link.replace(/v\\d+$/, ''); // arXiv: one key per paper, not per version\n    out.push({ json: {\n      item_key: 'quant:' + link.toLowerCase().replace(/\\/+$/, ''), kind: f.kind, source: f.src, repo_slug: '',\n      title: it.title, link, release_url: '', summary: it.summary, published_ts: ts,\n    } });\n  }\n}\nreturn out;\n"
+      },
+      "id": "bd33815b-228b-424c-a803-034c192a4e71"
+    },
+    {
+      "parameters": {
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_YOUR_DATA_TABLE_ID",
+          "cachedResultName": "ai_news_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "email_id",
+              "keyValue": "={{ $json.item_key }}"
+            }
+          ]
+        }
+      },
+      "name": "Filter Not Queued Yet",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        100
+      ],
+      "id": "34fdcb98-a663-47c6-b880-170d0d5784e5"
+    },
+    {
+      "name": "Pick 1 Repo + 1 Paper/Blog",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Picks at most 1 repo + 1 paper/blog per run (2 posts/day), newest first.\nconst items = $input.all().filter(i => i.json && i.json.item_key);\nconst newest = arr => arr.sort((a, b) => (b.json.published_ts || 0) - (a.json.published_ts || 0))[0];\nconst repo = newest(items.filter(i => i.json.kind === 'repo'));\nconst blog = newest(items.filter(i => i.json.kind === 'blog'));\nconst paper = newest(items.filter(i => i.json.kind === 'paper'));\n// Blogs explain more practically than papers; alternate by day so papers still get a turn.\nconst text = new Date().getDate() % 2 === 0 ? (blog || paper) : (paper || blog);\nreturn [repo, text].filter(Boolean);\n"
+      },
+      "id": "de0a3f36-e2cf-4aec-b840-db97faff4363"
+    },
+    {
+      "name": "Enrich Content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Adds the body the LLM needs: README + repo stats for repos, page text + og:image for blogs, abstract for papers.\nconst out = [];\nfor (const item of $input.all()) {\n  const j = { ...item.json, content: item.json.summary || '', candidate_image: '', github_meta: {} };\n  try {\n    if (j.kind === 'repo') {\n      const gh = { 'User-Agent': 'n8n-quant-ai-bot', Accept: 'application/vnd.github+json' };\n      const info = await this.helpers.httpRequest({ url: `https://api.github.com/repos/${j.repo_slug}`, headers: gh, json: true, timeout: 10000 });\n      j.github_meta = {\n        stars: info.stargazers_count || 0, language: info.language || '', license: info.license?.spdx_id || '',\n        topics: (info.topics || []).slice(0, 8), description: info.description || '', homepage: info.homepage || '',\n      };\n      const readme = await this.helpers.httpRequest({ url: `https://raw.githubusercontent.com/${j.repo_slug}/HEAD/README.md`, headers: { 'User-Agent': 'n8n-quant-ai-bot' }, json: false, timeout: 10000 });\n      j.content = 'LATEST RELEASE NOTES:\\n' + (j.summary || '').slice(0, 1200) + '\\n\\nREADME:\\n'\n        + String(readme).replace(/<[^>]+>/g, ' ').replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, '').replace(/\\n{3,}/g, '\\n\\n').slice(0, 5500);\n    } else if (j.kind === 'blog') {\n      const html = String(await this.helpers.httpRequest({ url: j.link, headers: { 'User-Agent': 'Mozilla/5.0' }, json: false, timeout: 15000 }));\n      const og = html.match(/<meta[^>]+property=[\"']og:image[\"'][^>]+content=[\"'](https?:\\/\\/[^\"']+)[\"']/i);\n      if (og && !/(logo|favicon|default)/i.test(og[1])) j.candidate_image = og[1].replace(/&amp;/g, '&');\n      const body = (html.match(/<article\\b[\\s\\S]*?<\\/article>/i) || [html])[0]\n        .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')\n        .replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n      if (body.length > 300) j.content = body.slice(0, 6000);\n    }\n  } catch (e) {\n    j.enrich_error = e.message; // keep going with the feed summary\n  }\n  out.push({ json: j });\n}\nreturn out;\n"
+      },
+      "id": "1af0931e-4e3c-4bc8-bae1-3933985e2d69"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "qwen-4-35b-a3b",
+          "mode": "list",
+          "cachedResultName": "QWEN-4-35B-A3B"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "Bạn là quant developer kiêm người làm nội dung, chuyên GIỚI THIỆU & GIẢI THÍCH KỸ THUẬT các công nghệ mới về Quant AI (AI/ML cho giao dịch định lượng) cho cộng đồng trader, dev và người làm quant tại Việt Nam, áp dụng cho thị trường chứng khoán Việt Nam và crypto.\nHãy viết 1 bài đăng Facebook tiếng Việt về NGUỒN dưới đây. Nguồn có thể là: `repo` (dự án GitHub), `paper` (nghiên cứu arXiv) hoặc `blog` (bài phân tích kỹ thuật).\n\nMỤC TIÊU: người đọc hiểu được công nghệ/phương pháp này LÀ GÌ, HOẠT ĐỘNG RA SAO, và DÙNG ĐƯỢC GÌ cho chứng khoán VN hoặc crypto. Đây là bài giải thích kỹ thuật, KHÔNG phải tin tức thị trường, KHÔNG khuyến nghị mua bán.\n\nTIÊU CHUẨN CÂU MỞ ĐẦU (HOOK - 1 đến 2 dòng đầu):\n- Đánh thẳng vào bài toán quant thực tế (dự báo biến động, overfitting backtest, sinh factor, khớp lệnh, quản trị danh mục...) hoặc con số/kết quả nổi bật trong nguồn.\n- CẤM từ ngữ giật gân (\"CHẤN ĐỘNG\", \"TIN SỐC\", \"x100 tài khoản\", \"lợi nhuận khủng\"), không hứa hẹn lợi nhuận, tối đa 1 emoji tinh tế ở đầu bài.\n\nCẤU TRÚC (`fb_caption`):\n1. Hook (1–2 câu).\n2. \"Nó là gì\": 1–2 câu định nghĩa dễ hiểu.\n3. \"Cơ chế kỹ thuật\": 3–4 gạch đầu dòng dùng đúng tên mô hình, thuật toán, kiến trúc, dữ liệu đầu vào trong nguồn (giải thích thuật ngữ khó bằng 1 cụm ngắn trong ngoặc).\n4. \"Áp dụng thực tế\": 1–2 câu gợi ý cách thử trên dữ liệu chứng khoán VN (VN30, HOSE, phái sinh VN30F) hoặc crypto, kèm 1 giới hạn/rủi ro cần lưu ý (overfitting, thanh khoản, phí, look-ahead bias...).\n5. CTA ngắn (xem link gốc ở bình luận) + 3–5 hashtag (#QuantAI #AlgoTrading #MachineLearning #ChungKhoan #Crypto...).\n- `fb_caption` tối đa 230 từ. KHÔNG bịa số liệu không có trong nguồn. KHÔNG chèn URL vào `fb_caption`.\n- CHỈ viết tiếng Việt (giữ thuật ngữ kỹ thuật tiếng Anh khi cần). TUYỆT ĐỐI KHÔNG dùng chữ Hán/tiếng Trung.\n\nẢNH (`image_url` & `image_prompt`):\n- Nếu `candidate_image` khác rỗng, giữ nguyên URL đó vào `\"image_url\"`; ngược lại để `\"image_url\": \"\"`.\n- LUÔN viết `\"image_prompt\"` tiếng Anh theo phong cách ảnh chụp đời thực (Candid Documentary Photography) minh họa TRỰC TIẾP chủ đề (VD: trader nhìn nhiều màn hình biểu đồ nến và đường dự báo; nhà nghiên cứu ghi công thức trên bảng trắng cạnh màn hình backtest; phòng server colocation cho giao dịch tần suất cao), kèm `candid documentary photograph, shot on 35mm DSLR, 50mm f/1.8 lens, natural lighting, shallow depth of field, photorealistic, strictly no gibberish text, no watermarks`. CẤM glowing neon brain / hologram / cyberpunk / 3D render.\n\nCOMMENT (`comment_text`):\n- Gắn link gốc (`link`), và `homepage` nếu có. Có thể thêm 1 câu hỏi gợi mở thảo luận.\n\nTrả về DUY NHẤT JSON hợp lệ:\n{ \"title\": \"Tiêu đề ngắn\", \"fb_caption\": \"...\", \"comment_text\": \"...\", \"image_url\": \"...\", \"image_prompt\": \"...\" }"
+            },
+            {
+              "content": "={{ \"kind: \" + $json.kind + \"\\nsource: \" + $json.source + \"\\ntitle: \" + $json.title + \"\\nlink: \" + $json.link + \"\\nhomepage: \" + ($json.github_meta.homepage || \"\") + \"\\ngithub_meta: \" + JSON.stringify($json.github_meta) + \"\\ncandidate_image: \" + ($json.candidate_image || \"\") + \"\\n\\nCONTENT:\\n\" + $json.content }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "name": "Write Quant Post (OpenAI)",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        1200,
+        100
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "vllm"
+        }
+      },
+      "id": "915faa9e-3907-42d6-8c54-719f1c975974"
+    },
+    {
+      "name": "Parse Quant Post",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Turns the LLM JSON into ai_news_queue rows (same shape TiniX / Alpha Signal ingest write).\nconst srcItems = $('Enrich Content').all();\nconst llmItems = $input.all();\nconst results = [];\n\nfor (let i = 0; i < llmItems.length; i++) {\n  const src = srcItems[i]?.json || {};\n  let raw =\n    llmItems[i].json?.output_text ||\n    llmItems[i].json?.text ||\n    llmItems[i].json?.output?.[0]?.content?.[0]?.text ||\n    llmItems[i].json?.choices?.[0]?.message?.content ||\n    '';\n  if (typeof raw !== 'string') raw = JSON.stringify(raw);\n  raw = raw.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();\n  raw = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim();\n\n  let parsed;\n  try {\n    parsed = JSON.parse(raw);\n  } catch (e) {\n    const start = raw.indexOf('{');\n    const end = raw.lastIndexOf('}');\n    if (start === -1 || end <= start) throw new Error('Failed to parse Quant Post JSON: ' + raw.slice(0, 300));\n    parsed = JSON.parse(raw.slice(start, end + 1));\n  }\n  if (!parsed.fb_caption) continue;\n  // Qwen sometimes leaks Chinese words into Vietnamese text; drop them.\n  const noCJK = v => String(v || '').replace(/[\\u3000-\\u303f\\u3400-\\u9fff\\uff00-\\uffef]+/g, '').replace(/ {2,}/g, ' ');\n  for (const k of ['title', 'fb_caption', 'comment_text']) parsed[k] = noCJK(parsed[k]);\n\n  let imgUrl = (parsed.image_url || src.candidate_image || '').trim();\n  if (!imgUrl.startsWith('http') || imgUrl.includes('opengraph.githubassets.com')) imgUrl = '';\n\n  const label = src.kind === 'repo' ? '🔗 Mã nguồn GitHub' : src.kind === 'paper' ? '📄 Paper gốc' : '📖 Bài gốc';\n  const homepage = src.github_meta?.homepage ? '\\n- ' + src.github_meta.homepage : '';\n  const fallbackComment = label + ':\\n- ' + src.link + homepage;\n  let comment = (parsed.comment_text || '').trim();\n  // Publish flow reads the repo slug from a github.com link in the comment, so the source link must be there.\n  if (!comment.includes(src.link)) comment = (comment ? comment + '\\n\\n' : '') + fallbackComment;\n\n  results.push({\n    json: {\n      email_id: src.item_key,\n      title: parsed.title || src.title || 'Quant AI',\n      fb_caption: parsed.fb_caption.trim(),\n      comment_text: comment,\n      image_url: imgUrl,\n      image_prompt: (parsed.image_prompt || '').trim() || ('Candid documentary photograph of a quantitative trading desk with market charts illustrating ' + (src.title || 'AI trading') + ', shot on 35mm DSLR, natural lighting, no text, no watermarks'),\n      status: 'pending',\n      fb_post_id: '',\n    },\n  });\n}\nreturn results;\n"
+      },
+      "id": "eba7dce7-13a7-4367-be06-db2d9bdd4e58"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_YOUR_DATA_TABLE_ID",
+          "cachedResultName": "ai_news_queue"
+        },
+        "returnAll": true
+      },
+      "name": "Get Existing Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        100
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "id": "ec885899-3bd6-484b-9c75-e6be1c77f339"
+    },
+    {
+      "parameters": {
+        "jsCode": "const existingRows = $input.all();\nconst candidates = $('Parse Quant Post').all();\n\nfunction normUrl(u) {\n  return (u || '').trim().toLowerCase().replace(/\\/+$/, '');\n}\n\nfunction normTitle(t) {\n  return (t || '').toLowerCase().replace(/[^a-z0-9\\u00c0-\\u1ef9]+/gi, ' ').trim();\n}\n\nfunction extractUrls(text) {\n  const m = String(text || '').match(/https?:\\/\\/[^\\s)\"'>]+/gi) || [];\n  return m.map(normUrl).filter(Boolean);\n}\n\nconst seenUrls = new Set();\nconst seenTitles = new Set();\n\nfor (const r of existingRows) {\n  const j = r.json || {};\n  if (!j.id && !j.title && !j.comment_text) continue; // skip empty alwaysOutputData item\n  for (const u of extractUrls(j.comment_text)) seenUrls.add(u);\n  const nt = normTitle(j.title);\n  if (nt) seenTitles.add(nt);\n}\n\nconst unique = [];\nfor (const c of candidates) {\n  const j = c.json || {};\n  const urls = extractUrls(j.comment_text);\n  const nt = normTitle(j.title);\n\n  const dupUrl = urls.some(u => seenUrls.has(u));\n  const dupTitle = nt && seenTitles.has(nt);\n  if (dupUrl || dupTitle) continue;\n\n  for (const u of urls) seenUrls.add(u);\n  if (nt) seenTitles.add(nt);\n  unique.push({ json: j });\n}\n\nreturn unique;"
+      },
+      "name": "Deduplicate Posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        100
+      ],
+      "id": "8c1b1da4-db28-4b8a-bbe4-69899b807f1f"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_YOUR_DATA_TABLE_ID",
+          "cachedResultName": "ai_news_queue"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email_id": "={{ $json.email_id }}",
+            "title": "={{ $json.title }}",
+            "fb_caption": "={{ $json.fb_caption }}",
+            "comment_text": "={{ $json.comment_text }}",
+            "image_url": "={{ $json.image_url }}",
+            "image_prompt": "={{ $json.image_prompt }}",
+            "status": "pending",
+            "fb_post_id": ""
+          },
+          "schema": [
+            {
+              "displayName": "email_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "fb_caption",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "comment_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "image_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "image_prompt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "fb_post_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Save Post to Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2160,
+        100
+      ],
+      "id": "87058eaa-5560-415c-ba48-692c0e971dbb"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "28abb58c-6cc2-4db1-a849-30fe61abd897",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "Webhook (Trigger Now)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "webhookId": "77189d4a-2c79-4d02-9a95-a3965efa41e0",
+      "id": "8bdf33f2-9880-49c4-9454-9d10a4b2fcb0"
+    }
+  ],
+  "connections": {
+    "Schedule (Daily 06:30)": {
+      "main": [
+        [
+          {
+            "node": "Fetch Quant Feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger (Test Dev)": {
+      "main": [
+        [
+          {
+            "node": "Fetch Quant Feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Quant Feeds": {
+      "main": [
+        [
+          {
+            "node": "Filter Not Queued Yet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Not Queued Yet": {
+      "main": [
+        [
+          {
+            "node": "Pick 1 Repo + 1 Paper/Blog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick 1 Repo + 1 Paper/Blog": {
+      "main": [
+        [
+          {
+            "node": "Enrich Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich Content": {
+      "main": [
+        [
+          {
+            "node": "Write Quant Post (OpenAI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Quant Post (OpenAI)": {
+      "main": [
+        [
+          {
+            "node": "Parse Quant Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Quant Post": {
+      "main": [
+        [
+          {
+            "node": "Get Existing Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Existing Queue": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate Posts": {
+      "main": [
+        [
+          {
+            "node": "Save Post to Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook (Trigger Now)": {
+      "main": [
+        [
+          {
+            "node": "Fetch Quant Feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Ho_Chi_Minh",
+    "executionTimeout": 300,
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "active": false
+}

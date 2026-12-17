@@ -1,0 +1,194 @@
+{
+  "name": "HHTech Build-in-Public -> 30% Funnel Content",
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "nodes": [
+    {
+      "id": "9848401b-375e-4852-a4ef-a9f8a8cef9d6",
+      "name": "Schedule (Tue & Fri 18:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 18 * * 2,5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "47fd70ab-f03d-4959-bcb5-f9d7bacbf762",
+      "name": "Manual Trigger (Test Build-in-Public)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "3bd4c930-ce4c-4e16-874d-12a9c10f0a9c",
+      "name": "Pick Build-in-Public Topic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const FUNNEL_URL = 'https://hhtech.cahy.io.vn';\n\nconst TOPICS = [\n  {\n    slug: 'selfhost-ai-stack-0d',\n    title: 'Hệ thống tự làm video AI 0đ tiền SaaS trên 1 VPS',\n    angle: 'Chia sẻ kiến trúc thực tế dùng n8n + Postiz + vLLM (Qwen4 + Z-Image-Turbo) + Remotion chạy trên 1 VPS thay vì trả hàng triệu/tháng cho Zapier, Buffer, HeyGen.',\n    target: 'Dev, MMO, chủ doanh nghiệp nhỏ muốn sở hữu hệ thống riêng.',\n  },\n  {\n    slug: 'quant-ai-daily-pipeline',\n    title: 'Cách tự động cào arXiv & GitHub Quant AI mỗi sáng',\n    angle: 'Quy trình n8n tự lọc paper Quant mới trên arXiv, tóm tắt kỹ thuật cho chứng khoán VN & Crypto, tránh bị quá tải thông tin.',\n    target: 'Quant trader, dev tài chính, nhà đầu tư hệ thống.',\n  },\n  {\n    slug: 'postiz-multi-platform',\n    title: '1 nút bấm đăng đồng loạt YouTube, FB, Threads, TikTok',\n    angle: 'Tại sao chuyển từ đăng tay qua Facebook API sang Postiz + n8n để nhân bản kênh media mà vẫn giữ comment gắn link nguồn tự động.',\n    target: 'KOL, team marketing, agency, người xây kênh AI Media.',\n  },\n  {\n    slug: 'roi-cho-team-chung-khoan-crypto',\n    title: 'Bài toán ROI cho team Chứng khoán / Crypto làm video mỗi ngày',\n    angle: 'So sánh chi phí thuê 1 bạn edit video + content (10–15 triệu/tháng) với 1 pipeline n8n tự động dựng motion video bản tin thị trường hàng ngày.',\n    target: 'Team IB, broker chứng khoán, cộng đồng crypto, BĐS.',\n  },\n  {\n    slug: 'remotion-motion-video',\n    title: 'Dựng Motion Video bằng code (Remotion) thay vì ghép ảnh tĩnh',\n    angle: 'Tại sao video dựng bằng template code React/Remotion kèm số liệu & biểu đồ thật giữ chân người xem tốt hơn hẳn video AI slideshow thông thường.',\n    target: 'Dev thích làm media automation, content creator kỹ thuật.',\n  },\n  {\n    slug: 'vllm-proxy-postiz',\n    title: 'Cắm vLLM nội bộ vào công cụ social open-source qua proxy 50 dòng',\n    angle: 'Kinh nghiệm nối model Qwen4 & Z-Image-Turbo self-host vào Postiz qua sidecar Node.js để viết caption và tạo ảnh minh họa miễn phí.',\n    target: 'Kỹ sư AI, người tự host công cụ AI trên GPU riêng.',\n  },\n  {\n    slug: 'lead-funnel-automation',\n    title: 'Biến người xem Shorts/Reels thành khách hàng trên Telegram & Zalo',\n    angle: 'Lý do không nên chỉ đợi tiền view ở Việt Nam: cách thiết kế phễu 3 tầng (Quà 0đ -> Starter Kit -> Setup B2B) gắn sau mỗi video.',\n    target: 'Solo founder, freelancer AI automation.',\n  },\n  {\n    slug: 'tiktok-api-vs-youtube-shorts',\n    title: 'Kinh nghiệm thực chiến API YouTube Shorts, Facebook, Threads & TikTok',\n    angle: 'Những điểm nghẽn thực tế khi tự động hóa đăng đa nền tảng (OAuth HTTPS, R2 storage, TikTok SELF_ONLY khi chưa duyệt app) và cách xử lý gọn.',\n    target: 'Dev tích hợp API mạng xã hội, team growth.',\n  },\n  {\n    slug: 'dedup-queue-pattern',\n    title: 'Thiết kế hàng đợi chống trùng lặp khi chạy AI media hàng ngày',\n    angle: 'Tách riêng bước Ingest (cào & lọc trùng vào Data Table) và Publish Queue (giãn cách ngẫu nhiên, render video theo ngưỡng) để kênh chạy bền.',\n    target: 'Người dùng n8n chuyên sâu.',\n  },\n  {\n    slug: 'b2b-done-for-you-case',\n    title: 'Đóng gói kỹ năng n8n thành dịch vụ Setup trọn gói cho doanh nghiệp',\n    angle: 'Cách chuyển từ tư duy ngồi code một mình sang đóng gói Starter Kit và nhận setup hệ thống nội dung tự động cho khách hàng B2B.',\n    target: 'Lập trình viên làm nghề tay trái (AI side hustle).',\n  },\n  {\n    slug: 'local-llm-structured-json',\n    title: 'Ép model Qwen4 trả về JSON chuẩn 100% cho workflow sản xuất video',\n    angle: 'Mẹo prompt & parse output (lọc reasoning tags, fallback schema) khi dùng LLM self-host làm xương sống cho pipeline media.',\n    target: 'AI engineer, builder hệ thống agent.',\n  },\n  {\n    slug: 'utm-tracking-for-bio',\n    title: 'Đo xem kênh nào (YouTube, FB hay Threads) mang về khách thật',\n    angle: 'Cách gắn UTM và link redirect tự host để biết chính xác nguồn traffic nào ra lead và đơn hàng thay vì nhìn view ảo.',\n    target: 'Creator, marketer, solopreneur.',\n  },\n];\n\nconst now = new Date();\nconst start = new Date(now.getFullYear(), 0, 0);\nconst dayOfYear = Math.floor((now - start) / 86400000);\nconst idx = dayOfYear % TOPICS.length;\nconst chosen = TOPICS[idx];\nconst dateKey = now.toISOString().slice(0, 10);\n\nreturn [{\n  json: {\n    email_id: `bip-${dateKey}-${chosen.slug}`,\n    funnel_url: FUNNEL_URL,\n    ...chosen,\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "6d4074cf-64cc-4c37-ac17-53e5c3b7c9c5",
+      "name": "Write Build-in-Public Post (vLLM)",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        480,
+        100
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "s1A2dDAGgWA9qUHb",
+          "name": "vllm"
+        }
+      },
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "qwen-4-35b-a3b",
+          "mode": "list",
+          "cachedResultName": "QWEN-4-35B-A3B"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "Bạn là kỹ sư AI & Quant tại HHTech đang chia sẻ hành trình Build in Public về cách tự động hóa sản xuất nội dung AI Media bằng n8n + Postiz + vLLM + Remotion.\nHãy viết 1 bài đăng tiếng Việt chân thực, sắc sảo, đậm chất kỹ thuật & hiệu quả kinh doanh (ROI), KHÔNG dùng văn phong đa cấp hay hứa hẹn làm giàu ảo.\n\nCẤU TRÚC `fb_caption`:\n1. Hook (1–2 câu đánh thẳng vào bài toán tiết kiệm thời gian/chi phí cho dev, team tài chính hoặc doanh nghiệp).\n2. Kiến trúc / Cách làm thực tế (3–4 gạch đầu dòng nêu rõ các mảnh ghép: n8n, Postiz, vLLM, Remotion, Data Table).\n3. Kết quả hoặc bài học rút ra (1–2 câu thực tế).\n4. CTA nhẹ nhàng mời xem link nhận template miễn phí / Starter Kit ở bình luận + 3–4 hashtag (#AIAutomation #n8n #Postiz #HHTech).\n\nIMAGE PROMPT (`image_prompt` bằng tiếng Anh): mô tả ảnh chụp thật bàn làm việc kỹ sư / màn hình terminal & kiến trúc hệ thống, ánh sáng tự nhiên, tối giản, tuyệt đối không sinh chữ vô nghĩa.\n\nTrả về DUY NHẤT JSON hợp lệ:\n{ \"title\": \"Tiêu đề ngắn dưới 90 ký tự\", \"fb_caption\": \"...\", \"comment_text\": \"...\", \"image_prompt\": \"...\" }"
+            },
+            {
+              "content": "={{ \"Chủ đề: \" + $json.title + \"\\nGóc tiếp cận: \" + $json.angle + \"\\nĐối tượng mục tiêu: \" + $json.target + \"\\nLink phễu đính kèm comment: \" + $json.funnel_url }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      }
+    },
+    {
+      "id": "2d5f43f3-8e64-4cfb-96cd-b9d30aa6b287",
+      "name": "Parse Post JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const src = $('Pick Build-in-Public Topic').first()?.json || {};\nlet raw =\n  $json.output_text ||\n  $json.text ||\n  $json.output?.[0]?.content?.[0]?.text ||\n  $json.choices?.[0]?.message?.content ||\n  '';\nif (typeof raw !== 'string') raw = JSON.stringify(raw);\nraw = raw.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();\nraw = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim();\n\nlet parsed;\ntry {\n  parsed = JSON.parse(raw);\n} catch {\n  const s = raw.indexOf('{');\n  const e = raw.lastIndexOf('}');\n  if (s === -1 || e <= s) throw new Error('Không parse được JSON từ Build-in-Public LLM');\n  parsed = JSON.parse(raw.slice(s, e + 1));\n}\n\nconst funnelLink = src.funnel_url || 'https://hhtech.cahy.io.vn';\nconst ctaLine = `🎁 Nhận template n8n miễn phí, Starter Kit hoặc đặt lịch setup hệ thống tại: ${funnelLink}?utm_source=social&utm_medium=comment&utm_campaign=build_in_public`;\nlet comment = String(parsed.comment_text || '').trim();\nif (!comment.includes(funnelLink)) {\n  comment = comment ? `${comment}\\n\\n${ctaLine}` : ctaLine;\n}\n\nreturn [{\n  json: {\n    email_id: src.email_id || `bip-${Date.now()}`,\n    title: String(parsed.title || src.title || 'HHTech Build in Public').slice(0, 100),\n    fb_caption: String(parsed.fb_caption || '').trim(),\n    comment_text: comment,\n    image_url: '',\n    image_prompt: String(parsed.image_prompt || '').trim() || 'Clean documentary photograph of a developer workstation with terminal and workflow diagrams on dark monitors, 35mm DSLR, natural window light, no readable gibberish text, no watermarks',\n    status: 'pending',\n    fb_post_id: '',\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "e1171760-a5d4-4477-ad6a-19b5b43f7e0c",
+      "name": "Save to ai_news_queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        980,
+        100
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lKqPNCPu6LrZJEVT",
+          "cachedResultName": "ai_news_queue"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email_id": "={{ $json.email_id }}",
+            "title": "={{ $json.title }}",
+            "fb_caption": "={{ $json.fb_caption }}",
+            "comment_text": "={{ $json.comment_text }}",
+            "image_url": "={{ $json.image_url }}",
+            "image_prompt": "={{ $json.image_prompt }}",
+            "status": "pending",
+            "fb_post_id": ""
+          }
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Schedule (Tue & Fri 18:00)": {
+      "main": [
+        [
+          {
+            "node": "Pick Build-in-Public Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger (Test Build-in-Public)": {
+      "main": [
+        [
+          {
+            "node": "Pick Build-in-Public Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Build-in-Public Topic": {
+      "main": [
+        [
+          {
+            "node": "Write Build-in-Public Post (vLLM)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Build-in-Public Post (vLLM)": {
+      "main": [
+        [
+          {
+            "node": "Parse Post JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Post JSON": {
+      "main": [
+        [
+          {
+            "node": "Save to ai_news_queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

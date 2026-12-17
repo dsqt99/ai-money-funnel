@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HHTech Admin Console | DB Nguồn Affiliate · Quét WebSearch · AI Content Planner</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/fonts.css" />
+    <link rel="stylesheet" href="/admin.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Bỏ qua tới nội dung chính</a>
+    <div class="film-grain" aria-hidden="true"></div>
+
+    <header class="topbar-wrap">
+      <div class="container topbar">
+        <div class="topbar-left">
+          <a class="brand-mark" href="/" aria-label="HHTech Trang chủ">
+            <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <rect width="64" height="64" rx="16" fill="#091020" />
+              <rect x="2" y="2" width="60" height="60" rx="14" stroke="#22D3EE" stroke-opacity="0.45" stroke-width="2" />
+              <path d="M19 18V46M45 18V46M19 32H45" stroke="#F8FAFC" stroke-width="5" stroke-linecap="square" />
+              <circle cx="45" cy="18" r="4" fill="#10B981" />
+            </svg>
+            <div class="brand-text">
+              <span class="brand-title">HHTECH</span>
+              <span class="brand-sub">ADMIN CONSOLE</span>
+            </div>
+          </a>
+
+          <nav class="subnav-links" aria-label="Điều hướng nhanh">
+            <a href="/">Trang phễu</a>
+            <a href="/plan">Lịch 20 Video</a>
+          </nav>
+        </div>
+
+        <div class="topbar-right">
+          <span class="session-pill" id="session-badge">Chưa mở khóa</span>
+          <button type="button" class="btn-ghost" id="logout-btn" hidden>Đăng xuất</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="container page-main">
+      <!-- Auth Gate (shown until verified HttpOnly cookie session) -->
+      <section class="auth-gate" id="auth-gate">
+        <div class="bezel-outer auth-bezel">
+          <div class="bezel-inner auth-core">
+            <span class="mono-label">PROTECTED OPERATOR CONSOLE</span>
+            <h1>Đăng nhập HHTech Admin Console</h1>
+            <p class="auth-desc">
+              Quản lý cơ sở dữ liệu nguồn Affiliate, gắn link chuyển hướng <code>/go/&lt;slug&gt;</code>, quét trang sản phẩm + WebSearch và sinh Plan bài viết / Video Cinema Pro v2 bằng Qwen4.
+            </p>
+
+            <form id="login-form" class="login-form">
+              <label for="login-key-input" class="input-label">Admin API Key</label>
+              <input
+                id="login-key-input"
+                type="password"
+                class="text-input full-width"
+                placeholder="Nhập ADMIN_API_KEY trong file .env..."
+                required
+                autocomplete="current-password"
+              />
+              <p class="form-error" id="login-error" hidden></p>
+              <button type="submit" class="btn-primary full-width" id="login-submit-btn">
+                Mở khóa Admin Console
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Authenticated Workspace (hidden completely when unauthenticated) -->
+      <div id="admin-workspace" hidden>
+        <section class="console-header">
+          <div>
+            <span class="mono-label">SQLITE WAL DB · JINA SCAN · BING/HN WEBSEARCH · QWEN4 PLANNER</span>
+            <h1>Quản trị Nguồn Affiliate &amp; Lập Plan Nội Dung AI</h1>
+          </div>
+
+          <div class="kpi-strip">
+            <div class="kpi-mini">
+              <span>NGUỒN DB</span>
+              <strong class="tabular" id="stat-sources">0</strong>
+            </div>
+            <div class="kpi-mini">
+              <span>ĐÃ GẮN LINK</span>
+              <strong class="tabular text-emerald" id="stat-linked">0</strong>
+            </div>
+            <div class="kpi-mini">
+              <span>BẢN NGHIÊN CỨU</span>
+              <strong class="tabular text-cyan" id="stat-research">0</strong>
+            </div>
+            <div class="kpi-mini">
+              <span>PLAN NỘI DUNG</span>
+              <strong class="tabular text-gold" id="stat-plans">0</strong>
+            </div>
+            <div class="kpi-mini">
+              <span>KÈO MỚI SĂN</span>
+              <strong class="tabular text-cyan" id="stat-candidates">0</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- Primary Console Tabs -->
+        <div class="tab-bar" role="tablist" aria-label="Chức năng quản trị">
+          <button type="button" class="tab-btn is-active" data-tab="sources" role="tab" aria-selected="true">
+            <span>01. Nguồn Affiliate &amp; Link DB</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="research" role="tab" aria-selected="false">
+            <span>02. Quét Web &amp; Context AI</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="plans" role="tab" aria-selected="false">
+            <span>03. Kho Plan Bài Viết &amp; Video</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="hunter" role="tab" aria-selected="false">
+            <span>04. Săn kèo mới (Hunter)</span>
+            <span class="tab-badge tabular" id="hunter-count-badge">0</span>
+          </button>
+        </div>
+
+        <!-- TAB 1: AFFILIATE SOURCES & LINK DB -->
+        <section id="tab-sources" class="tab-panel" role="tabpanel">
+          <div class="panel-toolbar">
+            <input
+              id="source-search"
+              type="search"
+              class="text-input search-wide"
+              placeholder="Tìm theo tên, slug /go/..., tag hoặc hoa hồng..."
+              autocomplete="off"
+            />
+            <button type="button" class="btn-primary" id="toggle-add-source-btn">
+              + Thêm nguồn Affiliate mới
+            </button>
+          </div>
+
+          <!-- Collapsible Add New Source Form -->
+          <div class="bezel-outer drawer-form-wrap" id="add-source-wrap" hidden>
+            <div class="bezel-inner drawer-form-core">
+              <div class="form-head">
+                <div>
+                  <span class="mono-label">NEW AFFILIATE SOURCE</span>
+                  <h2>Thêm sản phẩm / đối tác Affiliate vào SQLite DB</h2>
+                </div>
+                <button type="button" class="btn-ghost" id="cancel-add-source-btn">Đóng</button>
+              </div>
+
+              <form id="add-source-form" class="grid-form">
+                <div class="field">
+                  <label for="src-name">Tên sản phẩm / Đối tác *</label>
+                  <input id="src-name" type="text" class="text-input" placeholder="Ví dụ: Cursor AI / Binance Futures / Vultr" required />
+                </div>
+                <div class="field">
+                  <label for="src-slug">Slug rút gọn (/go/slug) *</label>
+                  <input id="src-slug" type="text" class="text-input mono-input" placeholder="cursor-ai" required />
+                </div>
+                <div class="field">
+                  <label for="src-category">Nhóm ngách</label>
+                  <select id="src-category" class="select-input">
+                    <option value="AI & Automation">AI &amp; Automation</option>
+                    <option value="Crypto & Quant">Crypto &amp; Quant</option>
+                    <option value="Forex & Prop">Forex &amp; Prop</option>
+                    <option value="VPS & GPU Cloud">VPS &amp; GPU Cloud</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="src-tag">Tag Postiz</label>
+                  <input id="src-tag" type="text" class="text-input mono-input" value="AFF-Custom" />
+                </div>
+                <div class="field field-span-2">
+                  <label for="src-product-url">URL trang sản phẩm (để hệ thống quét tính năng &amp; giá) *</label>
+                  <input id="src-product-url" type="url" class="text-input mono-input" placeholder="https://..." required />
+                </div>
+                <div class="field field-span-2">
+                  <label for="src-aff-url">Link Affiliate cá nhân của bạn (bỏ trống nếu chưa lấy)</label>
+                  <input id="src-aff-url" type="url" class="text-input mono-input" placeholder="https://partner.example.com/?ref=..." />
+                </div>
+                <div class="field">
+                  <label for="src-signup-url">Link trang đăng ký lấy Aff</label>
+                  <input id="src-signup-url" type="url" class="text-input mono-input" placeholder="https://..." />
+                </div>
+                <div class="field">
+                  <label for="src-commission">Mức hoa hồng</label>
+                  <input id="src-commission" type="text" class="text-input" placeholder="Ví dụ: 30% recurring 12 tháng" />
+                </div>
+                <div class="field field-span-2">
+                  <label for="src-audience">Tệp khách hàng mục tiêu</label>
+                  <input id="src-audience" type="text" class="text-input" placeholder="Ví dụ: Lập trình viên AI, Trader Quant VN, Team Agency" />
+                </div>
+                <div class="field field-span-2">
+                  <label for="src-notes">Ghi chú thêm cho AI</label>
+                  <textarea id="src-notes" rows="2" class="text-area" placeholder="Điểm mạnh, mã giảm giá, lưu ý khi làm video/bài viết..."></textarea>
+                </div>
+
+                <div class="field-span-2 form-actions">
+                  <p class="form-error" id="add-source-error" hidden></p>
+                  <button type="submit" class="btn-primary" id="add-source-submit">Lưu nguồn vào DB</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div id="sources-grid" class="sources-grid">
+            <div class="empty-box">Đang tải danh sách nguồn Affiliate...</div>
+          </div>
+        </section>
+
+        <!-- TAB 2: WEB SCAN + WEBSEARCH + AI CONTEXT PLANNER -->
+        <section id="tab-research" class="tab-panel" role="tabpanel" hidden>
+          <div class="research-layout">
+            <aside class="bezel-outer research-sidebar">
+              <div class="bezel-inner research-form-core">
+                <span class="mono-label">LIVE WEB SCAN &amp; SEARCH</span>
+                <h2>Quét sản phẩm &amp; Sinh Plan AI</h2>
+                <p class="muted-text">
+                  Hệ thống tự đọc nội dung trang đích (Jina Reader), tìm đánh giá + bảng giá mới qua Bing &amp; Hacker News, rồi dùng Qwen4 tổng hợp Context và lập Plan gắn link <code>/go/&lt;slug&gt;</code>.
+                </p>
+
+                <form id="research-form" class="stack-form">
+                  <div class="field">
+                    <label for="res-source-select">Chọn nguồn Affiliate *</label>
+                    <select id="res-source-select" class="select-input" required></select>
+                  </div>
+
+                  <div class="field">
+                    <label for="res-extra-query">Từ khóa WebSearch bổ sung (tùy chọn)</label>
+                    <input
+                      id="res-extra-query"
+                      type="text"
+                      class="text-input"
+                      placeholder="Ví dụ: pricing 2026 vs n8n API limits"
+                    />
+                  </div>
+
+                  <div class="field">
+                    <label for="res-focus-angle">Góc nội dung ưu tiên (tùy chọn)</label>
+                    <input
+                      id="res-focus-angle"
+                      type="text"
+                      class="text-input"
+                      placeholder="Ví dụ: Tiết kiệm chi phí cho dev Việt Nam"
+                    />
+                  </div>
+
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="res-plan-count">Số lượng Plan</label>
+                      <select id="res-plan-count" class="select-input">
+                        <option value="2">2 Plan</option>
+                        <option value="3" selected>3 Plan</option>
+                        <option value="5">5 Plan</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="res-formats">Định dạng</label>
+                      <select id="res-formats" class="select-input">
+                        <option value="both" selected>Video + Bài viết</option>
+                        <option value="video_cinema">Chỉ Video Cinema v2</option>
+                        <option value="post_article">Chỉ Bài viết / Thread</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <button type="submit" class="btn-primary full-width" id="run-research-btn">
+                    Quét trang + WebSearch + Lập Plan AI
+                  </button>
+                </form>
+
+                <div class="history-box">
+                  <span class="mono-label">LỊCH SỬ QUÉT GẦN ĐÂY</span>
+                  <div id="research-history-list" class="history-list"></div>
+                </div>
+              </div>
+            </aside>
+
+            <div class="research-output">
+              <div class="bezel-outer">
+                <div class="bezel-inner research-result-core">
+                  <div class="result-head">
+                    <div>
+                      <span class="mono-label">AI CONTEXT BRIEF</span>
+                      <h2 id="research-result-title">Chọn nguồn và bấm Quét để bắt đầu</h2>
+                    </div>
+                    <span class="mono-dim" id="research-result-meta"></span>
+                  </div>
+
+                  <div id="research-context-box" class="context-box">
+                    <p class="muted-text">Bản phân tích USP, nỗi đau khách hàng, mức giá thực tế và góc chuyển đổi tốt nhất sẽ hiển thị tại đây.</p>
+                  </div>
+
+                  <div class="sub-block">
+                    <span class="mono-label">KẾT QUẢ WEBSEARCH ĐÃ THU THẬP</span>
+                    <div id="research-links-list" class="search-links-list">
+                      <div class="muted-text">Chưa có dữ liệu WebSearch.</div>
+                    </div>
+                  </div>
+
+                  <div class="sub-block">
+                    <span class="mono-label">TRÍCH ĐOẠN TRANG SẢN PHẨM ĐÃ QUÉT</span>
+                    <pre id="research-excerpt-box" class="excerpt-box">Chưa có dữ liệu quét trang.</pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: CONTENT PLANS REPOSITORY -->
+        <section id="tab-plans" class="tab-panel" role="tabpanel" hidden>
+          <div class="panel-toolbar plans-toolbar">
+            <div class="filter-group">
+              <select id="plan-filter-source" class="select-input">
+                <option value="">Tất cả nguồn Affiliate</option>
+              </select>
+              <select id="plan-filter-format" class="select-input">
+                <option value="">Tất cả định dạng</option>
+                <option value="video_cinema">Video Cinema Pro v2</option>
+                <option value="post_article">Bài viết / Post</option>
+                <option value="thread_series">Chuỗi Thread</option>
+              </select>
+              <select id="plan-filter-status" class="select-input">
+                <option value="">Tất cả trạng thái</option>
+                <option value="draft">Draft</option>
+                <option value="rendering">Rendering</option>
+                <option value="queued_postiz">Queued Postiz</option>
+                <option value="published">Published</option>
+              </select>
+            </div>
+            <button type="button" class="btn-ghost" id="refresh-plans-btn">Làm mới</button>
+          </div>
+
+          <div id="plans-list" class="plans-list">
+            <div class="empty-box">Đang tải kho Plan nội dung...</div>
+          </div>
+        </section>
+
+        <!-- TAB 4: AFFILIATE HUNTER -->
+        <section id="tab-hunter" class="tab-panel" role="tabpanel" hidden>
+          <div class="bezel-outer hunter-panel-wrap">
+            <div class="bezel-inner hunter-panel-core">
+              <div class="hunter-head">
+                <div>
+                  <span class="mono-label">AFFILIATE.WATCH · SHOW HN · JINA SCAN · QWEN4 SCORER · OFFICIAL API HOOKS</span>
+                  <h2>Tự động săn chương trình Affiliate ngách hoa hồng cao</h2>
+                </div>
+                <div class="api-status-pills" id="api-status-pills"></div>
+              </div>
+
+              <div class="hunter-controls">
+                <div class="field">
+                  <label for="hunt-topic-select">Nhóm ngách săn kèo</label>
+                  <select id="hunt-topic-select" class="select-input">
+                    <option value="all">Tất cả AI &amp; Quant Niche</option>
+                    <option value="ai_agent">AI Agent, RAG &amp; Crawl/Automation</option>
+                    <option value="quant">Quant Trading, Backtest &amp; Data API</option>
+                    <option value="devtools">Deploy 1-Click, Cloud &amp; DevTools</option>
+                    <option value="creator_ai">AI Video, Voice &amp; Social SaaS</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="hunt-custom-query">Từ khóa ngách tùy chỉnh (bỏ trống nếu dùng preset)</label>
+                  <input
+                    id="hunt-custom-query"
+                    type="text"
+                    class="text-input"
+                    placeholder="Ví dụ: vector database, backtesting, n8n, proxy..."
+                    autocomplete="off"
+                  />
+                </div>
+                <div class="field">
+                  <label for="cand-filter-status">Lọc trạng thái kèo</label>
+                  <select id="cand-filter-status" class="select-input">
+                    <option value="new" selected>Mới săn (chờ duyệt)</option>
+                    <option value="approved">Đã duyệt nạp DB</option>
+                    <option value="dismissed">Đã bỏ qua</option>
+                    <option value="all">Tất cả kèo</option>
+                  </select>
+                </div>
+                <div class="hunter-btn-wrap">
+                  <button type="button" class="btn-primary" id="run-hunt-btn">Chạy săn kèo ngay</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="candidates-grid" class="sources-grid">
+            <div class="empty-box">Đang tải danh sách kèo ngách đã săn...</div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Edit Source Modal -->
+    <div class="modal-backdrop" id="edit-modal" hidden aria-hidden="true">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+        <div class="modal-head">
+          <div>
+            <span class="mono-label">EDIT AFFILIATE SOURCE</span>
+            <h2 id="edit-modal-title">Cập nhật thông tin nguồn</h2>
+          </div>
+          <button type="button" class="btn-icon" id="edit-modal-close" aria-label="Đóng">&times;</button>
+        </div>
+        <form id="edit-source-form" class="stack-form">
+          <input id="edit-id" type="hidden" />
+          <div class="field">
+            <label for="edit-name">Tên sản phẩm</label>
+            <input id="edit-name" type="text" class="text-input" required />
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="edit-category">Nhóm</label>
+              <select id="edit-category" class="select-input">
+                <option value="AI & Automation">AI &amp; Automation</option>
+                <option value="Crypto & Quant">Crypto &amp; Quant</option>
+                <option value="Forex & Prop">Forex &amp; Prop</option>
+                <option value="VPS & GPU Cloud">VPS &amp; GPU Cloud</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="edit-tag">Tag Postiz</label>
+              <input id="edit-tag" type="text" class="text-input mono-input" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="edit-commission">Hoa hồng</label>
+            <input id="edit-commission" type="text" class="text-input" />
+          </div>
+          <div class="field">
+            <label for="edit-product-url">URL sản phẩm (để quét)</label>
+            <input id="edit-product-url" type="url" class="text-input mono-input" />
+          </div>
+          <div class="field">
+            <label for="edit-signup-url">URL trang lấy link Aff</label>
+            <input id="edit-signup-url" type="url" class="text-input mono-input" />
+          </div>
+          <div class="field">
+            <label for="edit-aff-url">Link Affiliate cá nhân</label>
+            <input id="edit-aff-url" type="url" class="text-input mono-input" />
+          </div>
+          <div class="field">
+            <label for="edit-audience">Khách hàng mục tiêu</label>
+            <input id="edit-audience" type="text" class="text-input" />
+          </div>
+          <div class="field">
+            <label for="edit-notes">Ghi chú AI</label>
+            <textarea id="edit-notes" rows="2" class="text-area"></textarea>
+          </div>
+          <p class="form-error" id="edit-source-error" hidden></p>
+          <div class="modal-actions">
+            <button type="button" class="btn-ghost" id="edit-cancel-btn">Hủy</button>
+            <button type="submit" class="btn-primary" id="edit-save-btn">Lưu thay đổi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+    <script src="/admin.js" defer></script>
+  </body>
+</html>

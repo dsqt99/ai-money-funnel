@@ -1,0 +1,956 @@
+{
+  "name": "02. Multi-Platform Publisher (Postiz)",
+  "nodes": [
+    {
+      "name": "Schedule (08:30, 12:30, 20:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        -224
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 30 8,12,20 * * *"
+            }
+          ]
+        }
+      },
+      "id": "d44b3c12-9865-4e61-b95b-30dbf471dff7"
+    },
+    {
+      "name": "Get Next Pending Post",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        -128
+      ],
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_YOUR_DATA_TABLE_ID",
+          "cachedResultName": "ai_news_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "keyValue": "pending"
+            }
+          ]
+        },
+        "limit": 3,
+        "orderBy": true,
+        "orderByDirection": "ASC"
+      },
+      "id": "d3b1f0cc-7ab6-4d65-be81-b59a75e96511"
+    },
+    {
+      "name": "Generate Image (OpenAI)",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        3248,
+        64
+      ],
+      "parameters": {
+        "resource": "image",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Tongyi-MAI/Z-Image-Turbo"
+        },
+        "prompt": "={{ $json.image_prompt }}",
+        "options": {
+          "returnImageUrls": false,
+          "binaryPropertyOutput": "data"
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "vllm"
+        }
+      },
+      "id": "a1a3b32c-49cd-47f2-bd50-50cb283080a1"
+    },
+    {
+      "name": "Mark Post as Posted",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4592,
+        -208
+      ],
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_YOUR_DATA_TABLE_ID",
+          "cachedResultName": "ai_news_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $('Loop Over Posts').item.json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "posted",
+            "fb_post_id": "={{ $('Normalize Postiz Result').item.json.fb_post_id }}",
+            "video_url": "={{ $('Normalize Postiz Result').item.json.video_url }}"
+          },
+          "schema": [
+            {
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "fb_post_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "video_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "942c826d-510a-49a7-9c98-83adc4290ea2"
+    },
+    {
+      "name": "Manual Trigger (Test Publish)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -32
+      ],
+      "parameters": {},
+      "id": "3844632f-bc6f-405f-989e-482e2e2b152c"
+    },
+    {
+      "name": "Loop Over Posts",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        448,
+        -128
+      ],
+      "parameters": {
+        "options": {}
+      },
+      "id": "20a0a79d-4078-45df-a4ff-b07f1c68ab31"
+    },
+    {
+      "name": "Wait Random (8-18m)",
+      "webhookId": "db4f9206-a678-4961-96a8-c85641bbde6d",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.2,
+      "position": [
+        4816,
+        -208
+      ],
+      "parameters": {
+        "amount": "={{ Math.floor(Math.random() * 11) + 8 }}",
+        "unit": "minutes"
+      },
+      "id": "cb893e07-251d-4112-ad05-3d18cec4ba68"
+    },
+    {
+      "name": "Has Image URL?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2496,
+        -32
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.image_url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "14b5641d-17e3-4554-8d26-889934c5a1d9"
+    },
+    {
+      "name": "Download Article Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3248,
+        -128
+      ],
+      "parameters": {
+        "url": "={{ $json.image_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "826c79cb-6463-4356-aa39-23ef17a09c0e"
+    },
+    {
+      "name": "make_video",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        -208
+      ],
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "qwen-4-35b-a3b",
+          "mode": "list",
+          "cachedResultName": "QWEN-4-35B-A3B"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "Bạn là biên tập viên kênh AI & Tech tại Việt Nam. Hãy đánh giá bài viết sắp đăng Facebook dưới đây để quyết định có nên đầu tư render VIDEO GIẢI THÍCH (Remotion 60-85 giây, tốn 5-8 phút render GPU/CPU) thay vì đăng ẢNH tĩnh hay không.\n\nCHỌN `make_video: true` KHI:\n- Bài viết là GitHub Repo đáng chú ý, công cụ AI/dev mới, hoặc phân tích kỹ thuật có ĐỦ CHIỀU SÂU CONTENT (có cơ chế hoạt động, kiến trúc, thông số, ưu/nhược điểm rõ ràng để giải thích trong 6 cảnh).\n- Hoặc bài viết đã có sẵn `video_url`.\n\nCHỌN `make_video: false` KHI:\n- Bài viết chỉ là tin vắn ngắn, thông báo nhỏ, không có chi tiết kỹ thuật sâu, hoặc chỉ phù hợp xem nhanh qua 1 tấm ảnh + caption.\n\nTrả về DUY NHẤT JSON hợp lệ:\n{ \"make_video\": true, \"reason\": \"Lý do ngắn gọn bằng tiếng Việt\" }"
+            },
+            {
+              "content": "={{ \"email_id: \" + ($json.email_id || \"\") + \"\\ntitle: \" + ($json.title || \"\") + \"\\nexisting_video_url: \" + ($json.video_url || \"\") + \"\\n\\nfb_caption:\\n\" + ($json.fb_caption || \"\") + \"\\n\\ncomment_text:\\n\" + ($json.comment_text || \"\") }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "vllm"
+        }
+      },
+      "id": "dfc93027-303b-4ca4-88be-96905baaac64"
+    },
+    {
+      "name": "Parse make_video Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        -208
+      ],
+      "parameters": {
+        "jsCode": "const post = $('Loop Over Posts').first()?.json || {};\nconst item = $input.first();\n\nlet raw =\n  item?.json?.output_text ||\n  item?.json?.text ||\n  item?.json?.output?.[0]?.content?.[0]?.text ||\n  item?.json?.choices?.[0]?.message?.content ||\n  '';\nif (typeof raw !== 'string') raw = JSON.stringify(raw);\n\nraw = raw.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();\nraw = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim();\n\nlet parsed = { make_video: false, reason: 'Default fallback to image' };\ntry {\n  parsed = JSON.parse(raw);\n} catch (e) {\n  const s = raw.indexOf('{');\n  const end = raw.lastIndexOf('}');\n  if (s !== -1 && end > s) {\n    try { parsed = JSON.parse(raw.slice(s, end + 1)); } catch (_) {}\n  }\n}\n\nconst hasExistingVideo = Boolean(String(post.video_url || '').trim());\nconst makeVideo = hasExistingVideo ? true : Boolean(parsed.make_video);\n\nconst emailId = String(post.email_id || '');\nconst isRepo = emailId.startsWith('tinix:');\nlet repoSlug = isRepo ? emailId.slice('tinix:'.length).trim() : '';\nif (!repoSlug && post.comment_text) {\n  const m = String(post.comment_text).match(/github\\.com\\/([a-zA-Z0-9_.-]+\\/[a-zA-Z0-9_.-]+)/i);\n  if (m) repoSlug = m[1];\n}\n\nreturn [{\n  json: {\n    ...post,\n    make_video: makeVideo,\n    make_video_reason: parsed.reason || '',\n    repo_slug: repoSlug,\n    badge: emailId.startsWith('quant:') ? 'QUANT AI EXPLAINER' : isRepo ? 'GITHUB DEEP DIVE' : 'AI TECH EXPLAINER',\n  },\n}];"
+      },
+      "id": "31c6d238-59e6-44bf-a5b4-310e29d95b5a"
+    },
+    {
+      "name": "Should Make Video?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1248,
+        -208
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.make_video }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "44c32763-112a-4388-a7e4-84e28632db86"
+    },
+    {
+      "name": "Has Existing Video?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1472,
+        -400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.video_url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "797d7790-fda0-4ac8-b406-128ff74dda64"
+    },
+    {
+      "name": "Enrich Repo Technical Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1696,
+        -320
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.first()?.json || {};\nconst slug = (item.repo_slug || '').trim();\nlet github_meta = {};\nlet readme_excerpt = '';\n\nif (slug) {\n  try {\n    const repoInfo = await this.helpers.httpRequest({\n      method: 'GET',\n      url: `https://api.github.com/repos/${slug}`,\n      headers: {\n        'User-Agent': 'n8n-tinix-deep-dive',\n        'Accept': 'application/vnd.github+json',\n      },\n      json: true,\n      timeout: 10000,\n    });\n    github_meta = {\n      stars: repoInfo.stargazers_count || 0,\n      forks: repoInfo.forks_count || 0,\n      language: repoInfo.language || '',\n      license: repoInfo.license?.spdx_id || repoInfo.license?.name || '',\n      topics: Array.isArray(repoInfo.topics) ? repoInfo.topics.slice(0, 10) : [],\n      description: repoInfo.description || '',\n    };\n  } catch (e) {\n    github_meta = { error: e.message };\n  }\n\n  for (const branch of ['HEAD', 'main', 'master']) {\n    try {\n      const md = await this.helpers.httpRequest({\n        method: 'GET',\n        url: `https://raw.githubusercontent.com/${slug}/${branch}/README.md`,\n        headers: { 'User-Agent': 'n8n-tinix-deep-dive' },\n        json: false,\n        timeout: 10000,\n      });\n      if (typeof md === 'string' && md.length > 50) {\n        readme_excerpt = md\n          .replace(/<[^>]+>/g, ' ')\n          .replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, '')\n          .replace(/\\n{3,}/g, '\\n\\n')\n          .trim()\n          .slice(0, 5500);\n        break;\n      }\n    } catch (_) {}\n  }\n}\n\nreturn [{\n  json: {\n    ...item,\n    github_meta,\n    readme_excerpt,\n  },\n}];"
+      },
+      "id": "c67c3eb6-6430-4437-bc8e-31611e48f05b"
+    },
+    {
+      "name": "Write Video Script (OpenAI)",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        1920,
+        -320
+      ],
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "qwen-4-35b-a3b",
+          "mode": "list",
+          "cachedResultName": "QWEN-4-35B-A3B"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "Bạn là host & kiến trúc sư AI chuyên làm video phân tích kỹ thuật chuyên sâu (Reels / Shorts / TikTok dài 60–85 giây) cho cộng đồng lập trình viên và người làm AI tại Việt Nam.\nDựa vào nội dung bài viết, thông số GitHub API và README kỹ thuật được cung cấp, hãy viết kịch bản video gồm ĐÚNG 6 CẢNH có chiều sâu kỹ thuật, khách quan (nêu rõ cả điểm hay lẫn điểm yếu thực tế):\n\n1. Cảnh 1 (`kind: \"hook\"`): Đặt vấn đề sắc nét — repo/công cụ này giải quyết nỗi đau gì trong thực tế và tại sao cộng đồng AI đang chú ý. (2 bullet ngắn).\n2. Cảnh 2 (`kind: \"stat\"`): Thông số & quy mô dự án (điền `stat` là số sao hoặc con số kỹ thuật nổi bật như `\"2.2k+\"` / `\"10x\"`, `stat_label` ngắn gọn), tóm tắt ngôn ngữ/stack/license. (2 bullet).\n3. Cảnh 3 (`kind: \"point\"`, `tag: \"GIẢI THÍCH KỸ THUẬT\"`): Đi thẳng vào kiến trúc & cơ chế hoạt động bên trong repo (dùng đúng tên module, thuật toán, API, pipeline, hoặc cách xử lý dữ liệu đọc được từ README). (3 bullet kỹ thuật súc tích).\n4. Cảnh 4 (`kind: \"point\"`, `tag: \"ĐIỂM HAY\"`): Phân tích ưu điểm vượt trội nhất khi áp dụng thực tế. (2–3 bullet).\n5. Cảnh 5 (`kind: \"point\"`, `tag: \"ĐIỂM YẾU & GIỚI HẠN\"`): Thẳng thắn chỉ ra nhược điểm / đánh đổi khi dùng thực tế. (2–3 bullet).\n6. Cảnh 6 (`kind: \"outro\"`, `tag: \"AI NÊN DÙNG?\"`): Kết luận đối tượng phù hợp nhất + kêu gọi xem link mã nguồn ở bình luận.\n\nQUY TẮC BẮT BUỘC:\n- `headline` (chữ to trên màn hình): CỰC NGẮN, tối đa 7 từ, kiểu tít báo/hook, KHÔNG viết thành câu dài, không dấu chấm cuối. VD tốt: \"Prompt thành code đã kiểm chứng\", \"Chia nhỏ, kiểm từng khối\". VD xấu: \"Hệ thống chia nhỏ bài toán thành các khối độc lập và kiểm tra...\".\n- Mỗi `bullet`: tối đa 6 từ, là cụm từ khóa (không phải câu đầy đủ). VD: \"Viết bằng JavaScript\", \"Tích hợp Cursor, Claude Code\".\n- `stat_label`: tối đa 4 từ. Chi tiết, giải thích dài để hết vào `narration` (lời đọc), KHÔNG nhồi lên chữ hiển thị.\n- `narration` (lời đọc tiếng Việt): Tự nhiên, sắc sảo. Mỗi cảnh dài **2–4 câu (35–55 từ)** để tổng video đạt ~60–85 giây. KHÔNG dùng emoji hay ký tự lạ trong `narration` (chỉ dùng chữ, dấu phẩy, dấu chấm).\n- `image_prompt` (tiếng Anh, 10–18 từ cho MỖI cảnh): Mô tả hình ảnh minh họa công nghệ phù hợp từng cảnh (cinematic dark tech editorial photography, moody rim lighting, no text, no watermark).\n- `theme`: Chọn 1 trong 4 giá trị: `\"cyber\"`, `\"emerald\"`, `\"amber\"`, `\"crimson\"`.\n\nTrả về DUY NHẤT JSON hợp lệ:\n{\n  \"title\": \"Tiêu đề ngắn gọn\",\n  \"theme\": \"cyber\",\n  \"scenes\": [\n    { \"kind\": \"hook\", \"tag\": \"GITHUB DEEP DIVE\", \"headline\": \"...\", \"bullets\": [\"...\", \"...\"], \"image_prompt\": \"...\", \"narration\": \"...\" },\n    { \"kind\": \"stat\", \"tag\": \"THÔNG SỐ REPO\", \"stat\": \"...\", \"stat_label\": \"...\", \"headline\": \"...\", \"bullets\": [\"...\", \"...\"], \"image_prompt\": \"...\", \"narration\": \"...\" },\n    { \"kind\": \"point\", \"tag\": \"GIẢI THÍCH KỸ THUẬT\", \"headline\": \"...\", \"bullets\": [\"...\", \"...\", \"...\"], \"image_prompt\": \"...\", \"narration\": \"...\" },\n    { \"kind\": \"point\", \"tag\": \"ĐIỂM HAY\", \"headline\": \"...\", \"bullets\": [\"...\", \"...\"], \"image_prompt\": \"...\", \"narration\": \"...\" },\n    { \"kind\": \"point\", \"tag\": \"ĐIỂM YẾU & GIỚI HẠN\", \"headline\": \"...\", \"bullets\": [\"...\", \"...\"], \"image_prompt\": \"...\", \"narration\": \"...\" },\n    { \"kind\": \"outro\", \"tag\": \"AI NÊN DÙNG?\", \"headline\": \"Link mã nguồn ở dưới bình luận 👇\", \"bullets\": [\"Lưu lại để test cho dự án AI tiếp theo\"], \"image_prompt\": \"...\", \"narration\": \"...\" }\n  ]\n}"
+            },
+            {
+              "content": "={{ \"Badge: \" + $json.badge + \"\\nTitle: \" + $json.title + \"\\nRepo: \" + ($json.repo_slug || \"N/A\") + \"\\nGitHub Meta: \" + JSON.stringify($json.github_meta || {}) + \"\\n\\nFacebook Summary:\\n\" + $json.fb_caption + \"\\n\\nREADME Technical Excerpt:\\n\" + ($json.readme_excerpt || \"N/A\") + \"\\n\\nLinks:\\n\" + $json.comment_text }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "vllm"
+        }
+      },
+      "id": "8b331bc4-4ccc-455d-9241-2d5951f78bdf"
+    },
+    {
+      "name": "Parse Video Script",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2272,
+        -320
+      ],
+      "parameters": {
+        "jsCode": "const topic = $('Parse make_video Decision').first()?.json || {};\nconst item = $input.first();\n\nlet raw =\n  item?.json?.output_text ||\n  item?.json?.text ||\n  item?.json?.output?.[0]?.content?.[0]?.text ||\n  item?.json?.choices?.[0]?.message?.content ||\n  '';\nif (typeof raw !== 'string') raw = JSON.stringify(raw);\n\nraw = raw.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();\nraw = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim();\n\nlet parsed;\ntry {\n  parsed = JSON.parse(raw);\n} catch (e) {\n  const start = raw.indexOf('{');\n  const end = raw.lastIndexOf('}');\n  if (start !== -1 && end > start) {\n    parsed = JSON.parse(raw.slice(start, end + 1));\n  } else {\n    throw new Error('Failed to parse Video Script JSON: ' + raw.slice(0, 300));\n  }\n}\n\nconst allowedThemes = ['cyber', 'emerald', 'amber', 'crimson'];\nconst theme = allowedThemes.includes(String(parsed.theme || '').toLowerCase())\n  ? String(parsed.theme).toLowerCase()\n  : 'cyber';\n\nconst scenes = (Array.isArray(parsed.scenes) ? parsed.scenes : []).map((s, idx) => ({\n  ...s,\n  image_prompt: s.image_prompt || (idx === 0 ? topic.image_prompt : '') || '',\n}));\n\nreturn [{\n  json: {\n    title: parsed.title || topic.title || 'AI Tech Explainer',\n    badge: topic.badge || 'AI TECH',\n    channelName: 'AI & Tech Daily',\n    voice: 'vi-VN-NamMinhNeural',\n    theme,\n    image_url: topic.image_url || '',\n    scenes,\n  },\n}];"
+      },
+      "id": "6dda3f94-ad21-43f4-968f-235fb978d562"
+    },
+    {
+      "name": "Render Motion Video (Remotion)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2752,
+        -96
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://remotion-video-service:8090/render",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  title: $('Parse Video Script').first().json.title,\n  badge: $('Parse Video Script').first().json.badge,\n  channelName: $('Parse Video Script').first().json.channelName,\n  voice: $('Parse Video Script').first().json.voice,\n  theme: $('Parse Video Script').first().json.theme,\n  image_url: $('Parse Video Script').first().json.image_url,\n  auto_generate_images: true,\n  scenes: $('Parse Video Script').first().json.scenes\n}) }}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "id": "b9465bf0-c8a8-4bc0-a59f-99db9397f5f1"
+    },
+    {
+      "name": "Download Rendered Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3248,
+        -400
+      ],
+      "parameters": {
+        "url": "={{ $json.video_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "49319226-18f3-40c3-a381-b66fcd484044"
+    },
+    {
+      "name": "Render bang-motion",
+      "notes": "bang-motion template 9:16 (GSAP, chụp từng frame + giọng đọc). Lỗi → fallback Remotion",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "onError": "continueErrorOutput",
+      "position": [
+        2496,
+        -320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://remotion-video-service:8090/motion/template",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  title: $('Parse Video Script').first().json.title,\n  badge: $('Parse Video Script').first().json.badge,\n  channelName: $('Parse Video Script').first().json.channelName,\n  voice: $('Parse Video Script').first().json.voice,\n  theme: $('Parse Video Script').first().json.theme,\n  image_url: $('Parse Video Script').first().json.image_url,\n  auto_generate_images: true,\n  scenes: $('Parse Video Script').first().json.scenes\n}) }}",
+        "options": {
+          "timeout": 1800000
+        }
+      },
+      "id": "badd6794-5781-4a18-9819-e4b5389e917f"
+    },
+    {
+      "name": "Pick Video Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3024,
+        -320
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return { json: { ...$json, engine: $json.engine || 'remotion' } };"
+      },
+      "id": "543c358d-964f-41e4-b3e8-1430a6a60588"
+    },
+    {
+      "name": "Webhook (Trigger Now)",
+      "webhookId": "ab84b5fe-cef4-47fa-b3fe-c6cc4daf8d21",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "5ef4b065-5da6-4b55-a53e-dda553646981",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "d9a5f75b-3489-4eb2-a171-a60a447ef569"
+    },
+    {
+      "name": "Upload Media to Postiz",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3472,
+        -208
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://postiz:5000/api/public/v1/upload",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Postiz API"
+        }
+      },
+      "id": "3d2efbc0-5efa-4cfd-a6f2-85327c6e8701"
+    },
+    {
+      "name": "Get Postiz Channels",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "alwaysOutputData": true,
+      "position": [
+        3696,
+        -208
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://postiz:5000/api/public/v1/integrations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Postiz API"
+        }
+      },
+      "id": "c2419062-4cb9-4083-b23d-489e6b19f9b2"
+    },
+    {
+      "name": "Build Postiz Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3920,
+        -208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const post = $('Loop Over Posts').first()?.json || {};\nconst media = $('Upload Media to Postiz').first()?.json || {};\n\nif (!media.id || !media.path) {\n  throw new Error('Upload Media to Postiz không trả về media.id / media.path hợp lệ');\n}\n\nconst isVideo = /\\.(mp4|mov|webm|mkv)(\\?|$)/i.test(String(media.path || ''));\n\nlet renderedUrl = post.video_url || '';\ntry {\n  const r = $('Pick Video Result').first()?.json;\n  if (r && r.video_url) renderedUrl = r.video_url;\n} catch (_) {}\n\nconst channels = $input\n  .all()\n  .map((i) => i.json)\n  .filter((c) => c && c.id && c.identifier && !c.disabled);\n\nconst VIDEO_ONLY = new Set(['youtube', 'tiktok', 'tiktok-business']);\nconst targetChannels = channels.filter((c) => isVideo || !VIDEO_ONLY.has(c.identifier));\n\nif (targetChannels.length === 0) {\n  throw new Error(\n    `Postiz chưa có kênh phù hợp để đăng (${isVideo ? 'video' : 'ảnh'}). Hãy kết nối kênh tại https://postiz.yourdomain.com rồi chạy lại.`\n  );\n}\n\nconst rawCaption = String(post.fb_caption || post.title || 'AI & Quant Update').trim();\nconst rawComment = String(post.comment_text || '').trim();\nconst cleanTitle = String(post.title || rawCaption || 'AI Update')\n  .replace(/\\s+/g, ' ')\n  .trim();\n\nconst MAX_LEN = {\n  x: 275,\n  bluesky: 295,\n  threads: 495,\n  tiktok: 2150,\n  'tiktok-business': 2150,\n  youtube: 4900,\n};\n\nconst COMMENT_CAPABLE = new Set([\n  'facebook',\n  'threads',\n  'x',\n  'instagram',\n  'instagram-standalone',\n  'linkedin',\n  'linkedin-page',\n  'bluesky',\n]);\n\nfunction truncate(text, limit) {\n  if (!limit || text.length <= limit) return text;\n  return text.slice(0, limit - 1) + '…';\n}\n\nfunction buildSettings(identifier) {\n  switch (identifier) {\n    case 'facebook':\n      return {\n        __type: 'facebook',\n        post_type: 'post',\n        ...(isVideo && cleanTitle ? { title: cleanTitle.slice(0, 100) } : {}),\n      };\n    case 'threads':\n      return { __type: 'threads' };\n    case 'youtube':\n      return {\n        __type: 'youtube',\n        title: cleanTitle.slice(0, 100) || 'AI & Quant Update',\n        type: 'public',\n        selfDeclaredMadeForKids: 'no',\n        tags: [],\n      };\n    case 'tiktok':\n    case 'tiktok-business':\n      return {\n        __type: identifier,\n        title: cleanTitle.slice(0, 90) || 'AI & Quant Update',\n        privacy_level: 'SELF_ONLY',\n        duet: true,\n        stitch: true,\n        comment: true,\n        autoAddMusic: 'no',\n        brand_content_toggle: false,\n        brand_organic_toggle: false,\n        video_made_with_ai: true,\n        content_posting_method: 'UPLOAD',\n      };\n    case 'instagram':\n    case 'instagram-standalone':\n      return { __type: identifier, post_type: 'post' };\n    case 'x':\n      return { __type: 'x', who_can_reply_post: 'everyone', post_type: 'post' };\n    case 'linkedin':\n    case 'linkedin-page':\n      return { __type: identifier, post_as_images_carousel: false };\n    default:\n      return { __type: identifier };\n  }\n}\n\nconst posts = targetChannels.map((ch) => {\n  const id = ch.identifier;\n  const maxLen = MAX_LEN[id];\n  const value = [\n    {\n      content: truncate(rawCaption, maxLen),\n      image: [{ id: String(media.id), path: String(media.path) }],\n    },\n  ];\n  if (rawComment && COMMENT_CAPABLE.has(id)) {\n    value.push({\n      content: truncate(rawComment, maxLen),\n      image: [],\n    });\n  }\n  return {\n    integration: { id: String(ch.id) },\n    value,\n    settings: buildSettings(id),\n  };\n});\n\nconst payload = {\n  type: 'now',\n  date: new Date().toISOString(),\n  shortLink: false,\n  tags: [],\n  posts,\n};\n\nreturn [\n  {\n    json: {\n      payload,\n      video_url: renderedUrl,\n      media_id: media.id,\n      media_path: media.path,\n      channels: targetChannels.map((c) => c.identifier),\n    },\n  },\n];\n"
+      },
+      "id": "cff75e0f-3127-4e4d-82ad-320f1aecf9d2"
+    },
+    {
+      "name": "Publish via Postiz",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4144,
+        -208
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://postiz:5000/api/public/v1/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Postiz API"
+        }
+      },
+      "id": "8ee719d3-b4a7-4db2-afa1-eef0c54a590f"
+    },
+    {
+      "name": "Normalize Postiz Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4368,
+        -208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nconst ids = [];\n\nfor (const item of items) {\n  const j = item.json;\n  if (Array.isArray(j)) {\n    for (const el of j) {\n      if (el && (el.postId || el.id)) {\n        ids.push(String(el.postId || el.id));\n      }\n    }\n  } else if (j && (j.postId || j.id)) {\n    ids.push(String(j.postId || j.id));\n  }\n}\n\nlet videoUrl = '';\ntry {\n  videoUrl = $('Build Postiz Payload').first()?.json?.video_url || '';\n} catch (_) {}\n\nreturn [\n  {\n    json: {\n      fb_post_id: ids.length ? `postiz:${ids.join(',')}` : 'postiz:submitted',\n      video_url: videoUrl,\n    },\n  },\n];\n"
+      },
+      "id": "352d6821-bde8-4e61-a4ec-cfa4eb0f2ed3"
+    }
+  ],
+  "connections": {
+    "Schedule (08:30, 12:30, 20:00)": {
+      "main": [
+        [
+          {
+            "node": "Get Next Pending Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger (Test Publish)": {
+      "main": [
+        [
+          {
+            "node": "Get Next Pending Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Next Pending Post": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Posts": {
+      "main": [
+        null,
+        [
+          {
+            "node": "make_video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "make_video": {
+      "main": [
+        [
+          {
+            "node": "Parse make_video Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse make_video Decision": {
+      "main": [
+        [
+          {
+            "node": "Should Make Video?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Make Video?": {
+      "main": [
+        [
+          {
+            "node": "Has Existing Video?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Has Image URL?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Existing Video?": {
+      "main": [
+        [
+          {
+            "node": "Download Rendered Video",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enrich Repo Technical Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich Repo Technical Context": {
+      "main": [
+        [
+          {
+            "node": "Write Video Script (OpenAI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Video Script (OpenAI)": {
+      "main": [
+        [
+          {
+            "node": "Parse Video Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Video Script": {
+      "main": [
+        [
+          {
+            "node": "Render bang-motion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Motion Video (Remotion)": {
+      "main": [
+        [
+          {
+            "node": "Pick Video Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Rendered Video": {
+      "main": [
+        [
+          {
+            "node": "Upload Media to Postiz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Image URL?": {
+      "main": [
+        [
+          {
+            "node": "Download Article Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Image (OpenAI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Article Image": {
+      "main": [
+        [
+          {
+            "node": "Upload Media to Postiz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Image (OpenAI)": {
+      "main": [
+        [
+          {
+            "node": "Upload Media to Postiz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Post as Posted": {
+      "main": [
+        [
+          {
+            "node": "Wait Random (8-18m)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Random (8-18m)": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render bang-motion": {
+      "main": [
+        [
+          {
+            "node": "Pick Video Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Render Motion Video (Remotion)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Video Result": {
+      "main": [
+        [
+          {
+            "node": "Download Rendered Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook (Trigger Now)": {
+      "main": [
+        [
+          {
+            "node": "Get Next Pending Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Media to Postiz": {
+      "main": [
+        [
+          {
+            "node": "Get Postiz Channels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Postiz Channels": {
+      "main": [
+        [
+          {
+            "node": "Build Postiz Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Postiz Payload": {
+      "main": [
+        [
+          {
+            "node": "Publish via Postiz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish via Postiz": {
+      "main": [
+        [
+          {
+            "node": "Normalize Postiz Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Postiz Result": {
+      "main": [
+        [
+          {
+            "node": "Mark Post as Posted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Ho_Chi_Minh",
+    "executionTimeout": 5400,
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "active": false
+}

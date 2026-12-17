@@ -1,0 +1,67 @@
+services:
+  hhtech-funnel:
+    image: node:22-alpine
+    container_name: hhtech-funnel
+    restart: always
+    command: ["node", "/app/server.mjs"]
+    environment:
+      PORT: 4010
+      DATA_DIR: /data
+      BRAND_NAME: ${BRAND_NAME:-HHTech}
+      ADMIN_API_KEY: ${ADMIN_API_KEY}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://n8n-docker-n8n-1:5678/webhook/hhtech-lead}
+      N8N_AFF_WEBHOOK_URL: ${N8N_AFF_WEBHOOK_URL:-http://n8n-docker-n8n-1:5678/webhook/produce-aff-video}
+      LITELLM_API_URL: ${LITELLM_API_URL:-http://vllm-litellm:4000/v1}
+      LITELLM_API_KEY: ${LITELLM_API_KEY:-}
+      LITELLM_MODEL: ${LITELLM_MODEL:-Qwen/Qwen4-35B-A3B-FP8}
+      TELEGRAM_GROUP_URL: ${TELEGRAM_GROUP_URL:-}
+      ZALO_CONTACT: ${ZALO_CONTACT:-}
+      STARTER_KIT_PRICE: ${STARTER_KIT_PRICE:-499.000đ}
+      BANK_NAME: ${BANK_NAME:-}
+      BANK_BIN: ${BANK_BIN:-}
+      BANK_ACCOUNT: ${BANK_ACCOUNT:-}
+      BANK_OWNER: ${BANK_OWNER:-}
+      LEAD_MAGNET_URL: ${LEAD_MAGNET_URL:-}
+      AFFILIATE_VPS_URL: ${AFFILIATE_VPS_URL:-}
+      AFFILIATE_TRADINGVIEW_URL: ${AFFILIATE_TRADINGVIEW_URL:-}
+      AFFILIATE_EXCHANGE_URL: ${AFFILIATE_EXCHANGE_URL:-}
+      AFFILIATE_AI_TOOLS_URL: ${AFFILIATE_AI_TOOLS_URL:-}
+      AFFILIATE_EXNESS_URL: ${AFFILIATE_EXNESS_URL:-}
+      AFFILIATE_PROP_FIRM_URL: ${AFFILIATE_PROP_FIRM_URL:-}
+      AFFILIATE_MAKE_URL: ${AFFILIATE_MAKE_URL:-}
+      AFFILIATE_N8N_URL: ${AFFILIATE_N8N_URL:-}
+      AFFILIATE_ELEVENLABS_URL: ${AFFILIATE_ELEVENLABS_URL:-}
+      AFFILIATE_HEYGEN_URL: ${AFFILIATE_HEYGEN_URL:-}
+      AFFILIATE_GPU_CLOUD_URL: ${AFFILIATE_GPU_CLOUD_URL:-}
+      ACCESSTRADE_API_TOKEN: ${ACCESSTRADE_API_TOKEN:-}
+      IMPACT_ACCOUNT_SID: ${IMPACT_ACCOUNT_SID:-}
+      IMPACT_AUTH_TOKEN: ${IMPACT_AUTH_TOKEN:-}
+    volumes:
+      - ./web:/app:ro
+      - ./affiliate-video-plan.json:/config/affiliate-video-plan.json:ro
+      - funnel-data:/data
+    ports:
+      - "${FUNNEL_PORT:-4010}:4010"
+    networks:
+      - funnel-net
+      - n8n-net
+      - vllm-net
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:4010/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  funnel-data:
+
+networks:
+  funnel-net:
+    driver: bridge
+  n8n-net:
+    external: true
+    name: n8n-docker_n8n99net
+  vllm-net:
+    external: true
+    name: vllm-docker_vllm_default

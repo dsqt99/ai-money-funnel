@@ -1,0 +1,168 @@
+{
+  "name": "HHTech Funnel -> Lead & Order Notifier",
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "nodes": [
+    {
+      "id": "a34add9d-c5a5-44c7-9455-1f3275ca1c9d",
+      "name": "Webhook (hhtech-lead)",
+      "webhookId": "368b1c39-cb36-446c-a689-b24f9f23b9f3",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hhtech-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "19219382-8888-484b-b421-1edc9debeded",
+      "name": "Verify Secret & Format Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const EXPECTED_SECRET = \"REPLACE_WITH_YOUR_WEBHOOK_SECRET\";\nconst TELEGRAM_CHAT_ID = ''; // Paste your Telegram Chat ID (e.g. '123456789') to enable instant alerts\n\nconst headers = $json.headers || {};\nconst gotSecret = headers['x-funnel-secret'] || headers['X-Funnel-Secret'] || '';\nif (EXPECTED_SECRET && gotSecret !== EXPECTED_SECRET) {\n  throw new Error('Unauthorized webhook secret');\n}\n\nconst body = $json.body || $json;\nconst typeLabels = {\n  lead_magnet: '🎁 LEAD MAGNET (Nhận quà 0đ)',\n  starter_kit: '💳 ĐƠN STARTER KIT (499K)',\n  b2b_setup: '🚀 LEAD SETUP B2B (5–15 TRIỆU)',\n};\n\nconst label = typeLabels[body.type] || String(body.type || 'LEAD');\nconst utm = body.utm || {};\nconst utmStr = [utm.source, utm.medium, utm.campaign].filter(Boolean).join(' / ') || 'direct';\n\nconst lines = [\n  `<b>${label}</b>`,\n  `• Mã: <code>${body.orderCode || '-'}</code>`,\n  `• Tên: ${body.name || '-'}`,\n  `• Liên hệ: ${body.contact || '-'}`,\n  body.email ? `• Email: ${body.email}` : null,\n  body.niche ? `• Lĩnh vực: ${body.niche}` : null,\n  body.note ? `• Ghi chú: ${body.note}` : null,\n  `• Nguồn: ${utmStr}`,\n].filter(Boolean);\n\nreturn [{\n  json: {\n    orderCode: body.orderCode || '',\n    type: body.type || '',\n    telegram_chat_id: TELEGRAM_CHAT_ID.trim(),\n    message: lines.join('\\n'),\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "7ef9c88d-c89d-40a6-8fe5-a0623c3bf769",
+      "name": "Has Telegram Chat ID?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-tg-chat",
+              "leftValue": "={{ $json.telegram_chat_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7877a1ff-6cb4-4e49-b208-d8735b965722",
+      "name": "Send Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        740,
+        -100
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "LJ5HqyE3oQLnKbji",
+          "name": "bot check checkout"
+        }
+      },
+      "parameters": {
+        "chatId": "={{ $json.telegram_chat_id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      }
+    },
+    {
+      "id": "b5ee7abb-ad66-4907-a89e-af9bbc0638c4",
+      "name": "Respond 200 OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        980,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook (hhtech-lead)": {
+      "main": [
+        [
+          {
+            "node": "Verify Secret & Format Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Secret & Format Alert": {
+      "main": [
+        [
+          {
+            "node": "Has Telegram Chat ID?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Telegram Chat ID?": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram Alert": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

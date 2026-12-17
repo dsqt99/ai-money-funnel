@@ -1,0 +1,359 @@
+{
+  "name": "HHTech Affiliate Video Factory (Cinema Pro -> Postiz)",
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "nodes": [
+    {
+      "id": "061a940e-4fc8-4474-a249-e798b58daae3",
+      "name": "Manual Trigger (Produce Affiliate Video)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "dbdab60c-055d-4312-97bf-21427787e1c2",
+      "name": "Webhook (produce-aff-video)",
+      "webhookId": "ec94abb9-f74e-419a-9833-1d4ef1bfa2cc",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "produce-aff-video",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "59c45d3d-8a7d-45ef-a4ed-f54a16352e0d",
+      "name": "Pick Affiliate Video Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const PLANS = [{\"plan_id\": \"aff-vps-01\", \"day_offset\": 1, \"tag\": \"AFF-VPS\", \"slug\": \"vps\", \"theme\": \"emerald\", \"badge\": \"VPS AUTOMATION\", \"title\": \"3.5 triệu thuê SaaS vs 150k tự host AI trên 1 VPS\", \"hook\": \"Đừng trả 3.5 triệu mỗi tháng cho Zapier và Buffer nữa khi chỉ cần 1 VPS 150k.\", \"scene_mix\": [\"hook\", \"comparison\", \"chart\", \"stat\", \"point\", \"outro\"], \"goal\": \"Chốt click đăng ký VPS Vietnix qua /go/vps và mua Starter Kit 499k\", \"cta_url\": \"hhtech.cahy.io.vn/go/vps\", \"cta_label\": \"NHẬN MÃ GIẢM GIÁ VPS & BỘ DOCKER Ở BÌNH LUẬN\"}, {\"plan_id\": \"aff-tv-01\", \"day_offset\": 2, \"tag\": \"AFF-TradingView\", \"slug\": \"tradingview\", \"theme\": \"cyber\", \"badge\": \"TRADINGVIEW WEBHOOK\", \"title\": \"Nối TradingView Webhook vào n8n bắn cảnh báo VN30F1M\", \"hook\": \"Cách biến TradingView thành trạm radar tự bắn tín hiệu VN30F1M về Telegram trong 5 phút.\", \"scene_mix\": [\"hook\", \"chart\", \"point\", \"stat\", \"point\", \"outro\"], \"goal\": \"Chốt đăng ký gói TradingView Pro/Essential để dùng Webhook qua /go/tradingview\", \"cta_url\": \"hhtech.cahy.io.vn/go/tradingview\", \"cta_label\": \"TRẢI NGHIỆM TRADINGVIEW WEBHOOK TẠI ĐÂY\"}, {\"plan_id\": \"aff-ex-01\", \"day_offset\": 3, \"tag\": \"AFF-Exchange\", \"slug\": \"exchange\", \"theme\": \"amber\", \"badge\": \"QUANT EXCHANGE API\", \"title\": \"Tại sao dân Quant Python chọn API WebSocket OKX & Binance\", \"hook\": \"Khi bot của bạn chậm hơn thị trường 300ms, lợi nhuận sẽ biến thành phí trượt giá.\", \"scene_mix\": [\"hook\", \"comparison\", \"chart\", \"stat\", \"point\", \"outro\"], \"goal\": \"Chốt đăng ký tài khoản sàn giao dịch giảm phí + hoa hồng 30-50% qua /go/exchange\", \"cta_url\": \"hhtech.cahy.io.vn/go/exchange\", \"cta_label\": \"ĐĂNG KÝ TÀI KHOẢN API GIẢM PHÍ TẠI BÌNH LUẬN\"}, {\"plan_id\": \"aff-ai-01\", \"day_offset\": 4, \"tag\": \"AFF-AITools\", \"slug\": \"ai-tools\", \"theme\": \"crimson\", \"badge\": \"AI VOICE ENGINE\", \"title\": \"Giọng AI tiếng Việt tự host vs ElevenLabs cho kênh Shorts\", \"hook\": \"Giọng đọc quyết định 50% tỷ lệ giữ chân 3 giây đầu trên TikTok và YouTube Shorts.\", \"scene_mix\": [\"hook\", \"comparison\", \"point\", \"stat\", \"point\", \"outro\"], \"goal\": \"Chốt đăng ký ElevenLabs (22% recurring) qua /go/ai-tools\", \"cta_url\": \"hhtech.cahy.io.vn/go/ai-tools\", \"cta_label\": \"DÙNG THỬ VOICE AI & BỘ PROMPT Ở BÌNH LUẬN\"}, {\"plan_id\": \"aff-hh-01\", \"day_offset\": 5, \"tag\": \"HHTech-Funnel\", \"slug\": \"starter_kit\", \"theme\": \"emerald\", \"badge\": \"BUILD IN PUBLIC\", \"title\": \"Hậu trường hệ thống tự cào tin Quant và đăng 4 kênh mỗi tối\", \"hook\": \"Đây là kiến trúc giúp 1 người vận hành 4 kênh tin tức AI và Quant hoàn toàn tự động.\", \"scene_mix\": [\"hook\", \"point\", \"chart\", \"comparison\", \"stat\", \"outro\"], \"goal\": \"Kéo lead Quà 0đ, Starter Kit 499k và Setup B2B về hhtech.cahy.io.vn\", \"cta_url\": \"hhtech.cahy.io.vn\", \"cta_label\": \"NHẬN TEMPLATE MIỄN PHÍ HOẶC STARTER KIT 499K\"}, {\"plan_id\": \"aff-vps-02\", \"day_offset\": 6, \"tag\": \"AFF-VPS\", \"slug\": \"vps\", \"theme\": \"emerald\", \"badge\": \"VPS BENCHMARK\", \"title\": \"VPS bao nhiêu RAM để chạy mượt n8n + Postiz + PostgreSQL?\", \"hook\": \"Chọn sai gói RAM khiến Temporal và PostgreSQL sập giữa đêm khi đang lên lịch đăng bài.\", \"scene_mix\": [\"hook\", \"stat\", \"point\", \"comparison\", \"point\", \"outro\"], \"goal\": \"Chốt mua VPS gói 4GB-8GB RAM tại Vietnix qua /go/vps\", \"cta_url\": \"hhtech.cahy.io.vn/go/vps\", \"cta_label\": \"XEM BẢNG CẤU HÌNH VPS KHUYÊN DÙNG Ở BÌNH LUẬN\"}, {\"plan_id\": \"aff-tv-02\", \"day_offset\": 7, \"tag\": \"AFF-TradingView\", \"slug\": \"tradingview\", \"theme\": \"cyber\", \"badge\": \"PINE SCRIPT + AI\", \"title\": \"Viết indicator lọc nhiễu bằng Pine Script và AI tóm tắt lệnh\", \"hook\": \"Đừng nhìn 10 chỉ báo rối mắt nữa: gom toàn bộ điều kiện vào 1 script Pine + AI phân tích.\", \"scene_mix\": [\"hook\", \"chart\", \"stat\", \"point\", \"comparison\", \"outro\"], \"goal\": \"Chốt nâng cấp TradingView qua /go/tradingview\", \"cta_url\": \"hhtech.cahy.io.vn/go/tradingview\", \"cta_label\": \"LẤY CODE PINE SCRIPT & LINK TRADINGVIEW Ở BIO\"}, {\"plan_id\": \"aff-ex-02\", \"day_offset\": 8, \"tag\": \"AFF-Exchange\", \"slug\": \"exchange\", \"theme\": \"amber\", \"badge\": \"DERIVATIVES DATA\", \"title\": \"Theo dõi Funding Rate và thanh khoản phái sinh tự động bằng n8n\", \"hook\": \"Biết trước dòng tiền phái sinh đang nghiêng về bên nào chỉ bằng 3 node HTTP trong n8n.\", \"scene_mix\": [\"hook\", \"chart\", \"stat\", \"point\", \"point\", \"outro\"], \"goal\": \"Chốt mở tài khoản giao dịch phái sinh qua /go/exchange\", \"cta_url\": \"hhtech.cahy.io.vn/go/exchange\", \"cta_label\": \"NHẬN WORKFLOW FUNDING RATE & LINK SÀN Ở BÌNH LUẬN\"}, {\"plan_id\": \"aff-ai-02\", \"day_offset\": 9, \"tag\": \"AFF-AITools\", \"slug\": \"ai-tools\", \"theme\": \"crimson\", \"badge\": \"NO-CODE CLOUD\", \"title\": \"Không rành Docker vẫn chạy AI Automation? Khi nào dùng n8n Cloud\", \"hook\": \"Nếu bạn không muốn chạm dòng lệnh Linux mỗi tuần, đây là phương án khởi chạy trong 3 phút.\", \"scene_mix\": [\"hook\", \"comparison\", \"stat\", \"point\", \"point\", \"outro\"], \"goal\": \"Chốt đăng ký n8n Cloud (30% recurring) qua /go/ai-tools\", \"cta_url\": \"hhtech.cahy.io.vn/go/ai-tools\", \"cta_label\": \"CHỌN N8N CLOUD HOẶC BỘ DOCKER TỰ HOST TẠI BIO\"}, {\"plan_id\": \"aff-hh-02\", \"day_offset\": 10, \"tag\": \"HHTech-Funnel\", \"slug\": \"b2b_setup\", \"theme\": \"emerald\", \"badge\": \"B2B ROI CASE\", \"title\": \"Team Chứng khoán tốn 15 triệu/tháng edit video? Hoàn vốn sau 2 ngày\", \"hook\": \"Tại sao nhiều team môi giới chứng khoán và crypto bỏ làm video tay để chuyển sang pipeline tự động.\", \"scene_mix\": [\"hook\", \"comparison\", \"chart\", \"stat\", \"point\", \"outro\"], \"goal\": \"Chốt lịch tư vấn Setup B2B 8-15 triệu qua hhtech.cahy.io.vn?offer=b2b_setup\", \"cta_url\": \"hhtech.cahy.io.vn?offer=b2b_setup\", \"cta_label\": \"ĐẶT LỊCH DEMO HỆ THỐNG B2B RIÊNG CHO TEAM\"}, {\"plan_id\": \"aff-vps-03\", \"day_offset\": 11, \"tag\": \"AFF-VPS\", \"slug\": \"vps\", \"theme\": \"emerald\", \"badge\": \"VPS SECURITY\", \"title\": \"3 bước khóa cổng VPS và trỏ Cloudflare Tunnel 0đ khi tự host AI\", \"hook\": \"Đừng mở thẳng port 5678 ra internet: đây là cách bảo mật n8n và Postiz trong 5 phút.\", \"scene_mix\": [\"hook\", \"point\", \"stat\", \"comparison\", \"point\", \"outro\"], \"goal\": \"Chốt click VPS + dẫn user vào Starter Kit 499k\", \"cta_url\": \"hhtech.cahy.io.vn/go/vps\", \"cta_label\": \"XEM CHECKLIST BẢO MẬT & ĐĂNG KÝ VPS Ở BÌNH LUẬN\"}, {\"plan_id\": \"aff-tv-03\", \"day_offset\": 12, \"tag\": \"AFF-TradingView\", \"slug\": \"tradingview\", \"theme\": \"cyber\", \"badge\": \"BACKTEST REALITY\", \"title\": \"3 sai lầm khi backtest trên TradingView làm lệch kết quả thật\", \"hook\": \"Đường equity đẹp như mơ trên backtest nhưng vào tiền thật lại âm? Kiểm tra ngay 3 lỗi này.\", \"scene_mix\": [\"hook\", \"comparison\", \"chart\", \"point\", \"stat\", \"outro\"], \"goal\": \"Chốt đăng ký gói TradingView Plus/Premium (Deep Backtesting) qua /go/tradingview\", \"cta_url\": \"hhtech.cahy.io.vn/go/tradingview\", \"cta_label\": \"MỞ DEEP BACKTESTING TRADINGVIEW Ở BÌNH LUẬN\"}, {\"plan_id\": \"aff-ex-03\", \"day_offset\": 13, \"tag\": \"AFF-Exchange\", \"slug\": \"exchange\", \"theme\": \"amber\", \"badge\": \"EXECUTION COST\", \"title\": \"Trượt giá và phí Maker/Taker âm thầm ăn mòn lợi nhuận bot Quant\", \"hook\": \"Chiến lược winrate 55% vẫn lỗ ròng nếu bạn bỏ qua phí Taker và độ trễ khớp lệnh.\", \"scene_mix\": [\"hook\", \"stat\", \"chart\", \"comparison\", \"point\", \"outro\"], \"goal\": \"Chốt mở tài khoản hoàn phí / giảm phí qua /go/exchange\", \"cta_url\": \"hhtech.cahy.io.vn/go/exchange\", \"cta_label\": \"NHẬN ƯU ĐÃI PHÍ GIAO DỊCH QUANT Ở BÌNH LUẬN\"}, {\"plan_id\": \"aff-ai-03\", \"day_offset\": 14, \"tag\": \"AFF-AITools\", \"slug\": \"ai-tools\", \"theme\": \"crimson\", \"badge\": \"GLOBAL RPM X8\", \"title\": \"Nhân bản 1 video AI sang kênh tiếng Anh (RPM x8) bằng lồng tiếng AI\", \"hook\": \"Cùng 1 kịch bản Quant AI nhưng làm thêm bản tiếng Anh giúp tăng doanh thu quảng cáo gấp nhiều lần.\", \"scene_mix\": [\"hook\", \"stat\", \"chart\", \"comparison\", \"point\", \"outro\"], \"goal\": \"Chốt đăng ký AI Voice / Dubbing qua /go/ai-tools\", \"cta_url\": \"hhtech.cahy.io.vn/go/ai-tools\", \"cta_label\": \"THỬ CÔNG CỤ LỒNG TIẾNG AI ĐA NGÔN NGỮ TẠI ĐÂY\"}, {\"plan_id\": \"aff-hh-03\", \"day_offset\": 15, \"tag\": \"HHTech-Funnel\", \"slug\": \"starter_kit\", \"theme\": \"emerald\", \"badge\": \"AI SIDE HUSTLE\", \"title\": \"Đóng gói pipeline n8n + Postiz thành dịch vụ Setup B2B 8-15 triệu\", \"hook\": \"Làm sao biến kỹ năng n8n và AI của lập trình viên thành dịch vụ thu tiền thật tại Việt Nam.\", \"scene_mix\": [\"hook\", \"point\", \"stat\", \"comparison\", \"chart\", \"outro\"], \"goal\": \"Chốt Starter Kit 499k và Setup B2B trên hhtech.cahy.io.vn\", \"cta_url\": \"hhtech.cahy.io.vn\", \"cta_label\": \"TẢI STARTER KIT HOẶC ĐẶT LỊCH TƯ VẤN B2B\"}];\nconst reqId = String($json.body?.plan_id || $json.plan_id || '').trim();\nlet chosen = reqId ? PLANS.find((p) => p.plan_id === reqId) : null;\nif (!chosen) {\n  const day = new Date().getDate();\n  chosen = PLANS[day % PLANS.length];\n}\nreturn [{ json: chosen }];\n"
+      }
+    },
+    {
+      "id": "d33513a2-bced-46f8-9a0c-a4c32420d72f",
+      "name": "Write Cinema Video Script (vLLM)",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        480,
+        100
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "s1A2dDAGgWA9qUHb",
+          "name": "vllm"
+        }
+      },
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "qwen-4-35b-a3b",
+          "mode": "list",
+          "cachedResultName": "QWEN-4-35B-A3B"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "Bạn là đạo diễn & biên kịch video ngắn (YouTube Shorts / Reels / TikTok 50-75 giây) cho kênh HHTech AI & Quant.\nHãy viết kịch bản ĐÚNG 6 CẢNH theo đúng thứ tự `scene_mix` được cung cấp. Các loại cảnh hỗ trợ:\n- `hook`: mở đầu gây chú ý thẳng vào nỗi đau kỹ thuật/chi phí, có `image_prompt` tiếng Anh chân thực.\n- `chart`: có `chart_data` (mảng 6-10 số tăng/giảm hợp lý), `chart_label` (ngắn gọn in hoa), `stat` (vd `+340%`), 2 `bullets`.\n- `comparison`: có `left_label`, `left_value`, `right_label`, `right_value` để đối chiếu 2 cột rõ ràng.\n- `stat`: có `stat` (vd `150k` hoặc `17%`), `stat_label`, 2 `bullets`.\n- `point`: 2-3 `bullets` kỹ thuật ngắn gọn + `image_prompt` tiếng Anh.\n- `outro`: chốt kêu gọi hành động xem link ở bình luận/bio.\n\nMỗi cảnh đều phải có `narration` tiếng Việt tự nhiên (18-32 từ/cảnh, không ký tự đặc biệt thừa, không markdown).\nTrả về DUY NHẤT JSON hợp lệ:\n{\"title\":\"...\",\"caption\":\"...\",\"comment_text\":\"...\",\"scenes\":[{\"kind\":\"...\",\"tag\":\"...\",\"headline\":\"...\",\"bullets\":[\"...\"],\"stat\":\"\",\"stat_label\":\"\",\"chart_data\":[],\"chart_label\":\"\",\"left_label\":\"\",\"left_value\":\"\",\"right_label\":\"\",\"right_value\":\"\",\"image_prompt\":\"...\",\"narration\":\"...\"}]}"
+            },
+            {
+              "content": "={{ 'plan_id: ' + $json.plan_id + '\\ntitle: ' + $json.title + '\\nhook: ' + $json.hook + '\\nscene_mix: ' + JSON.stringify($json.scene_mix) + '\\ngoal: ' + $json.goal + '\\ncta_url: ' + $json.cta_url }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      }
+    },
+    {
+      "id": "0e3b869c-afe9-42b5-91f2-b1bf264ea7ad",
+      "name": "Parse Cinema Script",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const plan = $('Pick Affiliate Video Plan').first()?.json || {};\nlet raw =\n  $json.output_text ||\n  $json.text ||\n  $json.output?.[0]?.content?.[0]?.text ||\n  $json.choices?.[0]?.message?.content ||\n  '';\nif (typeof raw !== 'string') raw = JSON.stringify(raw);\nraw = raw.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();\nraw = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim();\n\nlet parsed;\ntry {\n  parsed = JSON.parse(raw);\n} catch {\n  const s = raw.indexOf('{');\n  const e = raw.lastIndexOf('}');\n  if (s === -1 || e <= s) throw new Error('Không parse được JSON kịch bản Cinema từ LLM');\n  parsed = JSON.parse(raw.slice(s, e + 1));\n}\n\nconst scenes = Array.isArray(parsed.scenes) ? parsed.scenes : [];\nif (scenes.length < 3) throw new Error('Kịch bản Cinema phải có ít nhất 3 cảnh');\n\nreturn [{\n  json: {\n    plan_id: plan.plan_id,\n    slug: plan.slug,\n    tag: plan.tag,\n    title: String(parsed.title || plan.title || 'HHTech Cinema Video').slice(0, 100),\n    badge: String(plan.badge || 'HHTECH QUANT').toUpperCase(),\n    channelName: 'HHTECH QUANT',\n    voice: 'vi-VN-NamMinhNeural',\n    theme: plan.theme || 'emerald',\n    style: 'cinema',\n    cta_url: plan.cta_url || 'hhtech.cahy.io.vn',\n    cta_label: plan.cta_label || 'NHẬN TEMPLATE & LINK ĐỐI TÁC Ở BÌNH LUẬN',\n    caption: String(parsed.caption || plan.hook || plan.title || '').trim(),\n    comment_text: String(parsed.comment_text || '').trim(),\n    scenes,\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "bb56b95b-4626-491d-beb0-e4cb25c3be56",
+      "name": "Render Cinema Pro Video (Remotion)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        980,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://remotion-video-service:8090/render",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: $json.title, badge: $json.badge, channelName: $json.channelName, voice: $json.voice, theme: $json.theme, style: 'cinema', cta_url: $json.cta_url, cta_label: $json.cta_label, auto_generate_images: true, scenes: $json.scenes }) }}",
+        "options": {
+          "timeout": 900000
+        }
+      }
+    },
+    {
+      "id": "843d04b7-20c2-4b6b-8f14-4d379200cfc1",
+      "name": "Download Cinema MP4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        100
+      ],
+      "parameters": {
+        "url": "={{ $json.video_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "2f6c50f7-c217-4a8f-9e0b-17a85fbe2713",
+      "name": "Upload Video to Postiz",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1460,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "9XOcGBwzm438KNkN",
+          "name": "Postiz API"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "http://postiz:5000/api/public/v1/upload",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "3a243863-5f46-4ab8-b358-9747fb3f4dff",
+      "name": "Get Postiz Channels",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1700,
+        100
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "9XOcGBwzm438KNkN",
+          "name": "Postiz API"
+        }
+      },
+      "parameters": {
+        "method": "GET",
+        "url": "http://postiz:5000/api/public/v1/integrations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "7a251264-9e8a-4ed9-93da-b5ddab85a8dc",
+      "name": "Build Postiz Video Draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1940,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const script = $('Parse Cinema Script').first()?.json || {};\nconst media = $('Upload Video to Postiz').first()?.json || {};\nif (!media.id || !media.path) {\n  throw new Error('Upload Video to Postiz không trả về media.id / media.path');\n}\n\nconst channels = $input\n  .all()\n  .map((i) => i.json)\n  .filter((c) => c && c.id && c.identifier && !c.disabled);\n\nif (channels.length === 0) {\n  throw new Error('Postiz chưa có kênh kết nối nào đang hoạt động');\n}\n\nfunction buildLink(slug, pid, ident) {\n  if (slug === 'starter_kit' || slug === 'b2b_setup') {\n    const offer = slug === 'b2b_setup' ? 'b2b_setup' : 'starter_kit';\n    return `https://hhtech.cahy.io.vn/?offer=${offer}&utm_source=${ident}&utm_medium=video&utm_campaign=${pid}`;\n  }\n  return `https://hhtech.cahy.io.vn/go/${slug}?utm_source=${ident}&utm_medium=video&utm_campaign=${pid}`;\n}\n\nconst tomorrow = new Date(Date.now() + 86400000);\nconst schedIso = `${tomorrow.toISOString().slice(0, 10)}T12:30:00.000Z`;\nconst cleanTitle = String(script.title || 'HHTech Quant Video').replace(/\\s+/g, ' ').trim();\nconst COMMENT_CAPABLE = new Set(['facebook', 'threads', 'x', 'instagram', 'instagram-standalone', 'linkedin', 'linkedin-page', 'bluesky']);\n\nconst posts = channels.map((ch) => {\n  const ident = ch.identifier;\n  const affLink = buildLink(script.slug || 'vps', script.plan_id || 'aff', ident);\n  const fullCaption = `[${script.plan_id}] ${script.caption}\\n\\nLink chi tiết: ${affLink}`;\n  const value = [{ content: fullCaption, image: [{ id: String(media.id), path: String(media.path) }] }];\n  if (COMMENT_CAPABLE.has(ident)) {\n    value.push({\n      content: `${script.comment_text ? script.comment_text + '\\n\\n' : ''}Truy cập tại đây: ${affLink}`,\n      image: [],\n    });\n  }\n\n  let settings = { __type: ident };\n  if (ident === 'youtube') {\n    settings = { __type: 'youtube', title: cleanTitle.slice(0, 100), type: 'public', selfDeclaredMadeForKids: 'no', tags: [] };\n  } else if (ident === 'facebook') {\n    settings = { __type: 'facebook', post_type: 'post', title: cleanTitle.slice(0, 100) };\n  } else if (ident === 'tiktok' || ident === 'tiktok-business') {\n    settings = {\n      __type: ident,\n      title: cleanTitle.slice(0, 90),\n      privacy_level: 'SELF_ONLY',\n      duet: true,\n      stitch: true,\n      comment: true,\n      autoAddMusic: 'no',\n      brand_content_toggle: false,\n      brand_organic_toggle: false,\n      video_made_with_ai: true,\n      content_posting_method: 'UPLOAD',\n    };\n  } else if (ident === 'instagram' || ident === 'instagram-standalone') {\n    settings = { __type: ident, post_type: 'post' };\n  }\n  return { integration: { id: String(ch.id) }, value, settings };\n});\n\nreturn [{\n  json: {\n    payload: {\n      type: 'draft',\n      date: schedIso,\n      shortLink: false,\n      tags: [],\n      posts,\n    },\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "e5d124da-4dde-4cc4-bd76-fc5ae0849fc6",
+      "name": "Save Video Draft to Postiz",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2180,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "9XOcGBwzm438KNkN",
+          "name": "Postiz API"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "http://postiz:5000/api/public/v1/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger (Produce Affiliate Video)": {
+      "main": [
+        [
+          {
+            "node": "Pick Affiliate Video Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook (produce-aff-video)": {
+      "main": [
+        [
+          {
+            "node": "Pick Affiliate Video Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Affiliate Video Plan": {
+      "main": [
+        [
+          {
+            "node": "Write Cinema Video Script (vLLM)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Cinema Video Script (vLLM)": {
+      "main": [
+        [
+          {
+            "node": "Parse Cinema Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Cinema Script": {
+      "main": [
+        [
+          {
+            "node": "Render Cinema Pro Video (Remotion)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Cinema Pro Video (Remotion)": {
+      "main": [
+        [
+          {
+            "node": "Download Cinema MP4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Cinema MP4": {
+      "main": [
+        [
+          {
+            "node": "Upload Video to Postiz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Video to Postiz": {
+      "main": [
+        [
+          {
+            "node": "Get Postiz Channels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Postiz Channels": {
+      "main": [
+        [
+          {
+            "node": "Build Postiz Video Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Postiz Video Draft": {
+      "main": [
+        [
+          {
+            "node": "Save Video Draft to Postiz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
