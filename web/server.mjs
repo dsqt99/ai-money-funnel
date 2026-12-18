@@ -73,6 +73,7 @@ const STATIC_FILES = {
   '/admin': { file: 'admin.html', type: 'text/html; charset=utf-8', noIndex: true },
   '/admin.html': { file: 'admin.html', type: 'text/html; charset=utf-8', noIndex: true },
   '/admin.css': { file: 'admin.css', type: 'text/css; charset=utf-8' },
+  '/admin-v2.css': { file: 'admin-v2.css', type: 'text/css; charset=utf-8' },
   '/admin.js': { file: 'admin.js', type: 'application/javascript; charset=utf-8' },
 };
 
