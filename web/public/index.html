@@ -21,28 +21,35 @@
   <body>
     <a class="skip-link" href="#main-content">Chuyển tới nội dung chính</a>
 
+    <!-- Floating Liquid-Glass Island Navigation (CodexRUI style) -->
     <header class="site-header">
       <div class="container nav-bar">
         <a class="brand-link" href="#hero" aria-label="Trang chủ HHTech">
           <svg class="brand-mark" width="32" height="32" viewBox="0 0 64 64" fill="none" aria-hidden="true">
             <rect width="64" height="64" rx="14" fill="#0C111B" />
             <rect x="2" y="2" width="60" height="60" rx="12" stroke="#22D3EE" stroke-opacity="0.45" stroke-width="2" />
-            <path d="M19 18V46M45 18V46M19 32H45" stroke="#F8FAFC" stroke-width="5" stroke-linecap="square" />
+            <path d="M19 18V46M45 18V46M19 32H45" stroke="#F2F6FA" stroke-width="5" stroke-linecap="square" />
           </svg>
           <span class="brand-name">HHTech</span>
         </a>
 
-        <nav class="main-nav" aria-label="Điều hướng chính">
-          <a href="#spotlight">Nổi bật</a>
-          <a href="#products">Bộ công cụ</a>
-          <a href="#about">Về HHTech</a>
-          <a href="#ecosystem">Kiến trúc</a>
-          <a href="#contact">Liên hệ</a>
+        <nav class="main-nav" id="main-nav" aria-label="Điều hướng chính">
+          <span class="nav-pill-lens" id="nav-pill-lens" aria-hidden="true"></span>
+          <a href="#spotlight" class="nav-item is-active">Nổi bật</a>
+          <a href="#products" class="nav-item">Đối tác</a>
+          <a href="#about" class="nav-item">Về HHTech</a>
+          <a href="#ecosystem" class="nav-item">Kiến trúc</a>
+          <a href="#contact" class="nav-item">Liên hệ</a>
         </nav>
 
         <div class="nav-actions">
           <a class="btn-primary nav-cta" href="#products">
-            <span>Khám phá công cụ</span>
+            <span>Nhận ưu đãi đối tác</span>
+            <span class="btn-badge-circle" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M7 17L17 7M17 7H8M17 7V16" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
           </a>
           <button
             type="button"
@@ -61,53 +68,56 @@
 
     <div class="mobile-drawer" id="mobile-drawer" aria-hidden="true">
       <div class="drawer-panel">
-        <a class="drawer-link" href="#spotlight">Công cụ nổi bật</a>
-        <a class="drawer-link" href="#products">Danh mục sản phẩm</a>
-        <a class="drawer-link" href="#about">Về HHTech</a>
-        <a class="drawer-link" href="#ecosystem">Kiến trúc công nghệ</a>
-        <a class="drawer-link" href="#contact">Hợp tác và liên hệ</a>
+        <a class="drawer-link" href="#spotlight">Đối tác nổi bật</a>
+        <a class="drawer-link" href="#products">Danh mục ưu đãi chính thức</a>
+        <a class="drawer-link" href="#about">Về công ty HHTech</a>
+        <a class="drawer-link" href="#ecosystem">Kiến trúc 4 tầng</a>
+        <a class="drawer-link" href="#contact">Hợp tác kỹ thuật</a>
       </div>
     </div>
 
     <main id="main-content">
-      <!-- Asymmetric 3D WebGL Hero -->
+      <!-- Asymmetric 3D Spatial Hero with Live Mode Morphing -->
       <section class="hero-section" id="hero">
         <div class="container hero-grid">
-          <div class="hero-copy">
+          <div class="hero-copy reveal-item">
             <h1 class="hero-title">
               Công nghệ AI &amp; Quant thực chiến.
             </h1>
             <p class="hero-lead">
-              HHTech vận hành hệ thống tự động hóa và tuyển chọn công cụ hạ tầng hiệu năng cao.
+              HHTech vận hành hệ thống tự động hóa và tuyển chọn đối tác công cụ tối ưu.
             </p>
             <div class="hero-actions">
               <a class="btn-primary" href="#products">
-                <span>Khám phá bộ công cụ</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M5 12h14M13 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
+                <span>Khám phá bộ đối tác</span>
+                <span class="btn-badge-circle" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M5 12h14M13 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
               </a>
               <a class="btn-link" href="#about">Về HHTech</a>
             </div>
           </div>
 
-          <div class="hero-stage" aria-label="Mô hình 3D kiến trúc AI và Quant của HHTech">
+          <div class="hero-stage reveal-item" aria-label="Mô hình 3D kiến trúc AI và Quant của HHTech">
             <canvas id="hhtech-3d-canvas"></canvas>
-            <div class="stage-caption">
-              <span>Lõi vận hành HHTech</span>
-              <span>Kéo để xoay mô hình 3D</span>
+            <div class="stage-dock" role="tablist" aria-label="Chế độ mô phỏng 3D">
+              <button type="button" class="stage-tab is-active" data-mode="ai" role="tab" aria-selected="true">AI Automation</button>
+              <button type="button" class="stage-tab" data-mode="quant" role="tab" aria-selected="false">Quant Labs</button>
+              <button type="button" class="stage-tab" data-mode="partners" role="tab" aria-selected="false">Đối tác HHTech</button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Channels & Engineering Scope Band (under hero) -->
-      <section class="channels-band" aria-label="Hệ thống kênh phân phối và kiểm chứng của HHTech">
+      <!-- Under-Hero Platform Verification Band -->
+      <section class="channels-band" aria-label="Mạng lưới 6 kênh truyền thông HHTech">
         <div class="container channels-inner">
           <div class="channels-summary">
             <h2 class="section-kicker">Phát sóng kỹ thuật trên 6 nền tảng</h2>
             <p class="muted-copy">
-              Mọi công cụ được HHTech kết nối API trực tiếp trong vận hành hằng ngày.
+              Mọi công cụ đối tác đều được HHTech kết nối API thực tế trong vận hành hằng ngày.
             </p>
           </div>
           <ul class="platform-strip" aria-label="Các kênh truyền thông của HHTech">
@@ -139,14 +149,14 @@
         </div>
       </section>
 
-      <!-- Spotlight Featured Products (1+2 asymmetric bento) -->
+      <!-- Spotlight Featured Partner Products -->
       <section class="section" id="spotlight">
         <div class="container">
           <div class="section-header">
             <div>
-              <h2>Công cụ trọng tâm khuyên dùng</h2>
+              <h2>Đối tác trọng tâm khuyên dùng</h2>
               <p class="section-sub">
-                Ba nền tảng lõi sau các bài hướng dẫn kỹ thuật và bot dữ liệu HHTech.
+                Các nền tảng HHTech đang trực tiếp triển khai, kèm liên kết ưu đãi chính thức cho bạn.
               </p>
             </div>
             <span class="catalog-counter tabular" id="spotlight-count">Đang đồng bộ</span>
@@ -155,19 +165,18 @@
           <div class="spotlight-grid" id="spotlight-grid">
             <div class="skeleton-card is-tall"></div>
             <div class="skeleton-card"></div>
-            <div class="skeleton-card"></div>
           </div>
         </div>
       </section>
 
-      <!-- Dynamic Full Product Catalog -->
+      <!-- Full Partner Catalog with Interactive Search & Specular Cards -->
       <section class="section" id="products">
         <div class="container">
           <div class="section-header">
             <div>
-              <h2>Thư viện sản phẩm chọn lọc</h2>
+              <h2>Danh mục đối tác chính thức</h2>
               <p class="section-sub">
-                Lọc theo nhóm nhu cầu để chọn đúng công cụ AI, API hoặc máy chủ.
+                Chọn đúng công cụ AI, API hoặc hạ tầng đám mây và mở liên kết đối tác HHTech.
               </p>
             </div>
           </div>
@@ -178,20 +187,18 @@
             </div>
 
             <div class="search-field">
-              <label for="product-search">Tìm kiếm công cụ hoặc từ khóa sử dụng</label>
+              <label for="product-search">Tìm kiếm đối tác hoặc từ khóa</label>
               <input
                 id="product-search"
                 type="search"
                 class="text-input"
-                placeholder="Nhập TradingView, n8n, Python, VPS, giọng đọc AI..."
+                placeholder="Nhập tên công cụ hoặc nhu cầu..."
                 autocomplete="off"
               />
             </div>
           </div>
 
           <div class="products-grid" id="products-grid">
-            <div class="skeleton-card"></div>
-            <div class="skeleton-card"></div>
             <div class="skeleton-card"></div>
             <div class="skeleton-card"></div>
           </div>
@@ -201,7 +208,7 @@
       <!-- About HHTech Company Section -->
       <section class="section" id="about">
         <div class="container about-grid">
-          <div class="about-visual">
+          <div class="about-visual reveal-item">
             <img
               src="/assets/quant-studio.png"
               alt="Phòng lab nghiên cứu AI và dữ liệu định lượng của HHTech"
@@ -209,7 +216,7 @@
             />
           </div>
 
-          <div class="about-copy">
+          <div class="about-copy reveal-item">
             <h2>Về công ty công nghệ HHTech</h2>
             <p class="section-sub">
               HHTech tập trung tự động hóa AI, dữ liệu Quant và kiểm thử thực địa trước khi giới thiệu tới cộng đồng.
@@ -229,9 +236,9 @@
                 </p>
               </article>
               <article class="pillar-item">
-                <h3>Tuyển chọn độc lập</h3>
+                <h3>Tuyển chọn đối tác độc lập</h3>
                 <p>
-                  Chỉ đề xuất nền tảng có tài liệu API rõ ràng và độ ổn định cao.
+                  Chỉ giới thiệu nền tảng có tài liệu API rõ ràng, độ ổn định cao và ưu đãi thực tế.
                 </p>
               </article>
             </div>
@@ -239,55 +246,60 @@
         </div>
       </section>
 
-      <!-- Interactive Tech Ecosystem Layers -->
+      <!-- Interactive 4-Layer Architecture Deck (CodexRUI Interactive Switcher) -->
       <section class="section" id="ecosystem">
         <div class="container ecosystem-grid">
           <div class="ecosystem-intro">
             <h2>Kiến trúc 4 tầng tại HHTech</h2>
             <p class="section-sub">
-              Hạ tầng kỹ thuật kết nối dữ liệu, mô hình AI, điều phối quy trình và điện toán đám mây.
+              Bấm chọn từng tầng để xem chi tiết lớp công nghệ vận hành phía sau hệ thống.
             </p>
-            <div class="ecosystem-media">
+            <div class="ecosystem-preview" id="ecosystem-preview">
               <img
+                id="eco-preview-img"
                 src="/assets/hero-engine.png"
                 alt="Minh họa hệ thống điều phối AI và Quant Engine"
                 loading="lazy"
               />
+              <div class="eco-preview-caption">
+                <h3 id="eco-preview-title">Dữ liệu và tín hiệu thời gian thực</h3>
+                <p id="eco-preview-desc">Thu thập dữ liệu thị trường, kịch bản phân tích và luồng Webhook JSON chuẩn hóa.</p>
+              </div>
             </div>
           </div>
 
-          <div class="layers-stack" id="ecosystem-layers">
-            <article class="layer-card">
+          <div class="layers-stack" id="ecosystem-layers" role="tablist" aria-label="Chọn tầng kiến trúc">
+            <button type="button" class="layer-card is-active" data-layer="0" role="tab" aria-selected="true">
               <span class="layer-step tabular">01</span>
               <div class="layer-body">
                 <h3>Dữ liệu và tín hiệu</h3>
-                <p>Thu thập dữ liệu thị trường, kịch bản phân tích và luồng Webhook JSON thời gian thực.</p>
+                <p>Thu thập dữ liệu thị trường, kịch bản phân tích và luồng Webhook JSON.</p>
               </div>
-            </article>
+            </button>
 
-            <article class="layer-card">
+            <button type="button" class="layer-card" data-layer="1" role="tab" aria-selected="false">
               <span class="layer-step tabular">02</span>
               <div class="layer-body">
                 <h3>Mô hình AI và Agent</h3>
                 <p>Đóng gói AI Agent, tổng hợp giọng đọc và tạo nội dung tự động đa ngôn ngữ.</p>
               </div>
-            </article>
+            </button>
 
-            <article class="layer-card">
+            <button type="button" class="layer-card" data-layer="2" role="tab" aria-selected="false">
               <span class="layer-step tabular">03</span>
               <div class="layer-body">
                 <h3>Điều phối quy trình</h3>
                 <p>Workflow tự động xử lý hàng đợi và đồng bộ API nhiều nền tảng 24/7.</p>
               </div>
-            </article>
+            </button>
 
-            <article class="layer-card">
+            <button type="button" class="layer-card" data-layer="3" role="tab" aria-selected="false">
               <span class="layer-step tabular">04</span>
               <div class="layer-body">
                 <h3>Hạ tầng Cloud và GPU</h3>
                 <p>Triển khai container, cơ sở dữ liệu và dịch vụ Python với độ trễ thấp.</p>
               </div>
-            </article>
+            </button>
           </div>
         </div>
       </section>
@@ -307,9 +319,11 @@
             <div class="contact-actions">
               <button type="button" class="btn-primary" id="open-contact-btn">
                 <span>Gửi yêu cầu hợp tác</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M5 12h14M13 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
+                <span class="btn-badge-circle" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M5 12h14M13 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
               </button>
               <a class="btn-link" href="#products">Xem lại danh mục</a>
             </div>
@@ -318,6 +332,7 @@
       </section>
     </main>
 
+    <!-- Liquid-Glass Inspired Editorial Footer -->
     <footer class="site-footer">
       <div class="container">
         <div class="footer-top">
@@ -332,7 +347,7 @@
       </div>
     </footer>
 
-    <!-- Quick Review / Detail Dialog for any Curated Product -->
+    <!-- Quick Review / Detail Dialog -->
     <dialog class="hhtech-dialog" id="product-dialog" aria-labelledby="pd-title">
       <div class="dialog-panel">
         <div class="dialog-head">
@@ -346,9 +361,11 @@
         <div class="dialog-footer">
           <a class="btn-primary" id="pd-go-link" href="#products" target="_blank" rel="noopener noreferrer">
             <span id="pd-cta-label">Trải nghiệm ngay</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M7 17L17 7M17 7H8M17 7V16" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
+            <span class="btn-badge-circle" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M7 17L17 7M17 7H8M17 7V16" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
           </a>
         </div>
       </div>
@@ -358,9 +375,7 @@
     <dialog class="hhtech-dialog" id="contact-dialog" aria-labelledby="cd-title">
       <div class="dialog-panel">
         <div class="dialog-head">
-          <div>
-            <h2 id="cd-title">Liên hệ hợp tác với HHTech</h2>
-          </div>
+          <h2 id="cd-title">Liên hệ hợp tác với HHTech</h2>
           <button type="button" class="icon-close" id="cd-close" aria-label="Đóng biểu mẫu">×</button>
         </div>
 

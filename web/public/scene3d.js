@@ -240,6 +240,16 @@ function initHeroScene() {
   let lastPointerY = 0;
   let scrollProgress = 0;
   let pulseEnergy = 0;
+  let modeTargetSpin = 0.28;
+  let modeTargetTilt = 0.18;
+  const targetHaloColorA = new THREE.Color(0x22d3ee);
+  const targetHaloColorB = new THREE.Color(0x0ea5e9);
+
+  const MODE_PRESETS = {
+    ai: { spin: 0.34, tilt: 0.18, colorA: 0x22d3ee, colorB: 0x0ea5e9 },
+    quant: { spin: 0.62, tilt: 0.42, colorA: 0x10b981, colorB: 0x22d3ee },
+    partners: { spin: 0.24, tilt: -0.14, colorA: 0x38bdf8, colorB: 0xf59e0b },
+  };
 
   window.addEventListener('pointermove', (evt) => {
     const nx = (evt.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
@@ -272,6 +282,17 @@ function initHeroScene() {
   }, { passive: true });
 
   window.addEventListener('hhtech:focus-product', () => {
+    pulseEnergy = 1.0;
+  });
+
+  window.addEventListener('hhtech:mode', (evt) => {
+    const key = evt?.detail?.mode;
+    const preset = MODE_PRESETS[key];
+    if (!preset) return;
+    modeTargetSpin = preset.spin;
+    modeTargetTilt = preset.tilt;
+    targetHaloColorA.setHex(preset.colorA);
+    targetHaloColorB.setHex(preset.colorB);
     pulseEnergy = 1.0;
   });
 
@@ -317,10 +338,12 @@ function initHeroScene() {
     pulseEnergy = Math.max(0, pulseEnergy - delta * 1.4);
     haloMat.uniforms.uTime.value = elapsed;
     haloMat.uniforms.uPulse.value = pulseEnergy;
+    haloMat.uniforms.uColorA.value.lerp(targetHaloColorA, Math.min(1, delta * 3.5));
+    haloMat.uniforms.uColorB.value.lerp(targetHaloColorB, Math.min(1, delta * 3.5));
     particleMat.uniforms.uTime.value = elapsed;
 
-    coreMesh.rotation.y += delta * (0.28 + pulseEnergy * 0.9);
-    coreMesh.rotation.x = Math.sin(elapsed * 0.45) * 0.22;
+    coreMesh.rotation.y += delta * (modeTargetSpin + pulseEnergy * 0.9);
+    coreMesh.rotation.x = Math.sin(elapsed * 0.45) * 0.22 + modeTargetTilt * 0.35;
     cageLines.rotation.y -= delta * 0.14;
     cageLines.rotation.z = Math.cos(elapsed * 0.3) * 0.15;
 
