@@ -158,12 +158,28 @@ test('TC-SRC bảng nguồn: tìm/lọc/sắp xếp/sửa/xóa', async () => {
   await page.click('#edit-save-btn');
   await page.locator('#sources-grid tr', { hasText: 'Alpha AI' }).getByText('45%').waitFor();
   // modal: Esc đóng
-  await page.locator('#sources-grid tr', { hasText: 'Alpha AI' }).getByRole('button', { name: 'Sửa' }).click();
+  const editBtn = page.locator('#sources-grid tr', { hasText: 'Alpha AI' }).getByRole('button', { name: 'Sửa' });
+  await editBtn.click();
+  await page.waitForTimeout(200);
+  assert.ok(await page.evaluate(() => !!document.activeElement.closest('#edit-modal')), 'focus không vào modal khi mở');
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    assert.ok(await page.evaluate(() => !!document.activeElement.closest('#edit-modal')), 'focus thoát khỏi modal (không có focus trap)');
+  }
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
   assert.equal(await page.locator('#edit-modal').isVisible(), false, 'Esc không đóng modal');
-  // xóa
-  await page.locator('#sources-grid tr', { hasText: 'Beta Crypto' }).getByRole('button', { name: 'Xóa' }).click();
+  assert.ok(await editBtn.evaluate((e) => e === document.activeElement), 'focus không trả về nút Sửa');
+  // xóa: có confirm; Hủy thì giữ nguyên, OK mới xóa (BUG-02)
+  const delBtn = page.locator('#sources-grid tr', { hasText: 'Beta Crypto' }).getByRole('button', { name: 'Xóa' });
+  let confirms = 0;
+  page.once('dialog', d => { confirms++; d.dismiss(); });
+  await delBtn.click();
+  await page.waitForTimeout(300);
+  assert.equal(confirms, 1, 'Xóa không hiện confirm');
+  assert.equal(await page.locator('#sources-grid tr:not(.state-row)').count(), 3, 'Hủy confirm mà vẫn xóa');
+  page.once('dialog', d => d.accept());
+  await delBtn.click();
   await page.waitForFunction(() => document.querySelectorAll('#sources-grid tr:not(.state-row)').length === 2);
   assert.deepEqual(errors, []);
   await ctx.close();

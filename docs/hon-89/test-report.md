@@ -30,3 +30,16 @@ Kết quả chạy: **10 PASS / 2 FAIL** (hai FAIL ở trên, chạy lại ổn 
 
 ## Chạy lại
 `cd tests/e2e && npm i && npx playwright install chromium && npm test` (đặt `SHOT_DIR=…` để lưu ảnh). Không thêm dependency vào server. Ảnh mẫu: `docs/hon-89/`.
+
+
+## Kết quả xác nhận lại sau khi sửa (PR #5, HON-90)
+
+Chạy trên bản merge thử `#5 + #2 + #3 + test` (Chromium, Playwright): **12 PASS / 0 FAIL**.
+
+| Bug | Kết quả |
+|---|---|
+| BUG-01 (P1) modal Sửa: focus vào modal, giữ focus (12 lần Tab), Esc đóng, trả focus về nút Sửa | **ĐÃ SỬA — PASS** |
+| BUG-02 (P2) Xóa nguồn: có `confirm`; Hủy giữ nguyên dòng, OK mới xóa | **ĐÃ SỬA — PASS** |
+| BUG-03 (P2) login admin 390px không còn tràn (`scrollWidth` ≤ viewport) | **ĐÃ SỬA — PASS** |
+
+Chưa kiểm tra: Safari/Firefox, thiết bị thật; spec BA/UI (HON-85/86) vẫn không đọc được nên đối chiếu theo mô tả task + PR.
