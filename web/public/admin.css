@@ -1193,3 +1193,119 @@ button {
     grid-column: span 1;
   }
 }
+
+/* ===== Sources table (tab 01) ===== */
+.table-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+  min-width: 170px;
+}
+.table-count {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  padding-bottom: 10px;
+}
+.table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-outer);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.data-table th,
+.data-table td {
+  padding: 12px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-core);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.data-table .num { text-align: right; }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+.data-table tbody tr.source-row:hover { background: rgba(125, 211, 252, 0.05); }
+.data-table .source-row { box-shadow: inset 3px 0 0 var(--cyan); }
+.data-table .source-row[data-category='forex'] { box-shadow: inset 3px 0 0 var(--gold-bright); }
+.data-table .source-row[data-category='ai'] { box-shadow: inset 3px 0 0 var(--rose); }
+.data-table .source-row[data-category='infra'] { box-shadow: inset 3px 0 0 var(--accent-bright); }
+.data-table .state-row td { padding: 0; border-bottom: 0; }
+.data-table .state-row .empty-box { border: 0; border-radius: 0; background: transparent; }
+.th-sort {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+}
+.th-sort:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+th[aria-sort='ascending'] .th-sort::after { content: '▲'; font-size: 9px; color: var(--cyan); }
+th[aria-sort='descending'] .th-sort::after { content: '▼'; font-size: 9px; color: var(--cyan); }
+.data-table .cell-name { min-width: 160px; }
+.data-table .cell-name .source-title { display: block; margin-bottom: 6px; font-size: 14px; }
+.data-table .cell-commission { min-width: 110px; color: var(--text-muted); }
+.data-table .cell-link { min-width: 220px; }
+.data-table .cell-link .quick-link-row { display: flex; gap: 6px; align-items: center; }
+.data-table .cell-link .quick-link-row .text-input { min-width: 0; flex: 1 1 auto; }
+.data-table .cell-link .quick-link-row button { flex: 0 0 auto; white-space: nowrap; }
+.data-table th, .data-table td { padding: 12px 10px; }
+.data-table .cell-link .quick-link-row { margin-top: 6px; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 170px; }
+.row-actions > * { flex: 0 0 auto; white-space: nowrap; }
+.row-actions > .btn-primary { flex: 1 1 100%; }
+
+@media (max-width: 860px) {
+  .filter-field { flex: 1 1 140px; min-width: 0; }
+  .table-count { margin-left: 0; width: 100%; padding-bottom: 0; }
+  .table-wrap { overflow: visible; border: 0; background: transparent; }
+  .data-table,
+  .data-table tbody,
+  .data-table tr,
+  .data-table td { display: block; width: 100%; }
+  .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .data-table tr.source-row {
+    margin-bottom: 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-outer);
+    background: var(--surface);
+    padding: 6px 0;
+    overflow: hidden;
+  }
+  .data-table td { border: 0; padding: 6px 14px; text-align: left; min-width: 0 !important; }
+  .data-table td[data-label]:not(.cell-name):not(.col-actions)::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 2px;
+  }
+  .data-table .num { text-align: left; }
+}

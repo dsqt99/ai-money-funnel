@@ -108,7 +108,7 @@
 }
 
 /* ── Glassy login (CodexRUI "Glassy Login Form" pattern) ── */
-.auth-gate { position: relative; }
+.auth-gate { position: relative; overflow: clip; }
 .auth-gate::before {
   content: '';
   position: absolute;
