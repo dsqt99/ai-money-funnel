@@ -1011,4 +1011,13 @@
   });
 
   bootstrap();
+
+  // CodexRUI-style cursor sheen on KPI cards (CSS vars --mx/--my)
+  document.querySelectorAll('.kpi-mini').forEach((card) => {
+    card.addEventListener('pointermove', (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', ((e.clientX - r.left) / r.width) * 100 + '%');
+      card.style.setProperty('--my', ((e.clientY - r.top) / r.height) * 100 + '%');
+    });
+  });
 })();

@@ -1,0 +1,132 @@
+/* HHTech Admin v2 — CodexRUI-inspired "Glassy Sidebar + Glassy Dashboard" layout.
+   Additive override: loaded after admin.css. No DOM/JS contract changes (all ids/classes kept). */
+
+:root {
+  --sb-w: 244px;
+  --glass: linear-gradient(180deg, rgba(21, 34, 61, 0.72), rgba(9, 16, 32, 0.72));
+  --glass-rim: inset 0 1px 0 rgba(248, 250, 252, 0.09);
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* ── Layout: sidebar + content ─────────────────────────── */
+@media (min-width: 1061px) {
+  #admin-workspace:not([hidden]) {
+    display: grid;
+    grid-template-columns: var(--sb-w) minmax(0, 1fr);
+    column-gap: 28px;
+    align-items: start;
+  }
+  #admin-workspace > * { grid-column: 2; min-width: 0; }
+  #admin-workspace > .tab-bar {
+    grid-column: 1;
+    grid-row: 1 / span 20;
+    position: sticky;
+    top: 86px;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 10px;
+    margin: 0;
+    border-radius: 20px;
+    background: var(--glass);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--glass-rim), 0 24px 48px rgba(2, 6, 16, 0.45);
+    backdrop-filter: blur(16px);
+  }
+  .tab-bar::before {
+    content: 'ĐIỀU KHIỂN';
+    padding: 6px 12px 8px;
+    font: 700 10.5px/1 'JetBrains Mono', ui-monospace, monospace;
+    letter-spacing: 0.14em;
+    color: var(--text-dim);
+  }
+  .tab-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    padding: 11px 12px;
+    position: relative;
+  }
+  .tab-btn.is-active::after {
+    content: '';
+    position: absolute;
+    left: -10px;
+    top: 22%;
+    bottom: 22%;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--cyan);
+    box-shadow: 0 0 12px var(--cyan);
+  }
+}
+
+/* Mobile/tablet: horizontal scroll tabs instead of wrapping */
+@media (max-width: 1060px) {
+  .tab-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tab-bar::-webkit-scrollbar { display: none; }
+  .tab-btn { flex: 0 0 auto; white-space: nowrap; }
+}
+
+/* ── Glassy KPI cards ──────────────────────────────────── */
+.kpi-mini {
+  position: relative;
+  overflow: hidden;
+  background: var(--glass);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--glass-rim);
+  transition: transform 0.22s var(--ease-out), border-color 0.22s var(--ease-out);
+}
+.kpi-mini::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(180px circle at var(--mx, 100%) var(--my, 0%), rgba(34, 211, 238, 0.18), transparent 65%);
+  opacity: 0;
+  transition: opacity 0.22s var(--ease-out);
+}
+.kpi-mini:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+.kpi-mini:hover::before { opacity: 1; }
+.kpi-mini strong { font-size: 26px; letter-spacing: -0.02em; }
+
+/* ── Glass panels / cards ──────────────────────────────── */
+.bezel-outer { background: var(--glass); backdrop-filter: blur(12px); }
+.topbar-wrap { background: rgba(4, 7, 18, 0.72); }
+
+/* ── Focus + motion hygiene ────────────────────────────── */
+.tab-btn:focus-visible,
+.kpi-mini:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kpi-mini, .kpi-mini::before { transition: none; }
+  .kpi-mini:hover { transform: none; }
+}
+
+/* ── Glassy login (CodexRUI "Glassy Login Form" pattern) ── */
+.auth-gate { position: relative; }
+.auth-gate::before {
+  content: '';
+  position: absolute;
+  width: 420px; height: 420px;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.20), rgba(16, 185, 129, 0.08) 45%, transparent 70%);
+  filter: blur(20px);
+  pointer-events: none;
+}
+.auth-bezel { position: relative; }
+.auth-core {
+  background: var(--glass);
+  backdrop-filter: blur(18px);
+  box-shadow: var(--glass-rim);
+}
+.auth-core .text-input:focus {
+  outline: none;
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.18);
+}
