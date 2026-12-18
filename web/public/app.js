@@ -93,6 +93,7 @@
 
     openContactBtn: document.getElementById('open-contact-btn'),
     contactDialog: document.getElementById('contact-dialog'),
+    cdTitle: document.getElementById('cd-title'),
     cdClose: document.getElementById('cd-close'),
     contactForm: document.getElementById('contact-form'),
     contactSubmit: document.getElementById('contact-submit'),
@@ -341,6 +342,36 @@
     els.productsGrid.replaceChildren(...filtered.map((p) => createProductCard(p, false)));
   }
 
+  function renderLeadSuccess(json, type) {
+    const cfg = state.publicConfig || {};
+    const lines = [json.message || `Đã ghi nhận yêu cầu (${json.orderCode}). Đội ngũ HHTech sẽ liên hệ sớm nhất.`];
+    if (json.orderCode) lines.push(`Mã đơn: ${json.orderCode}`);
+    if (type === 'starter_kit') {
+      if (cfg.bankAccount) {
+        lines.push(
+          `Chuyển khoản: ${cfg.bankName || 'Ngân hàng'} · STK ${cfg.bankAccount}${cfg.bankOwner ? ` · ${cfg.bankOwner}` : ''}`,
+          `Nội dung chuyển khoản: ${json.orderCode}`
+        );
+      } else {
+        lines.push('HHTech sẽ liên hệ qua Zalo/Telegram để hướng dẫn thanh toán.');
+      }
+    }
+    els.contactSuccess.replaceChildren(...lines.map((l) => el('span', 'success-line', l)));
+    if (type === 'lead_magnet') {
+      const url = SAFE_HTTPS_RE.test(cfg.leadMagnetUrl || '') ? cfg.leadMagnetUrl : cfg.telegramGroupUrl;
+      if (SAFE_HTTPS_RE.test(url || '')) {
+        const a = el('a', 'btn-link', 'Mở link nhận template');
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        els.contactSuccess.append(a);
+      } else {
+        els.contactSuccess.append(el('span', 'success-line', 'HHTech sẽ gửi qua Zalo/Telegram.'));
+      }
+    }
+    els.contactSuccess.hidden = false;
+  }
+
   function renderPublicConfig(cfg) {
     state.publicConfig = cfg || {};
     const brand = cfg.brandName || 'HHTech';
@@ -363,6 +394,8 @@
     }
     if (els.contactChannels) els.contactChannels.replaceChildren(...contactNodes);
     if (els.footerContact) els.footerContact.textContent = footerParts.join(' ');
+    const priceEl = document.getElementById('price-starter');
+    if (priceEl && cfg.starterKitPrice) priceEl.textContent = cfg.starterKitPrice;
   }
 
   async function bootstrap() {
@@ -422,11 +455,42 @@
     });
   }
 
+  const leadCtx = { type: 'b2b_setup', plan: '', niche: '', trigger: null };
+  const DEFAULT_CD_TITLE = els.cdTitle ? els.cdTitle.textContent : '';
+
+  function openContact(opts = {}, trigger = null) {
+    leadCtx.type = opts.type || 'b2b_setup';
+    leadCtx.plan = opts.plan || '';
+    leadCtx.niche = opts.niche || '';
+    leadCtx.trigger = trigger;
+    if (els.cdTitle) {
+      els.cdTitle.textContent = leadCtx.plan ? `Đăng ký: ${leadCtx.plan}` : DEFAULT_CD_TITLE;
+    }
+    if (els.contactForm && leadCtx.niche && els.contactForm.elements.niche) {
+      els.contactForm.elements.niche.value = leadCtx.niche.slice(0, 80);
+    }
+    els.contactError.hidden = true;
+    els.contactSuccess.hidden = true;
+    els.contactDialog.showModal();
+  }
+
   if (els.openContactBtn) {
-    els.openContactBtn.addEventListener('click', () => {
-      els.contactError.hidden = true;
-      els.contactSuccess.hidden = true;
-      els.contactDialog.showModal();
+    els.openContactBtn.addEventListener('click', () => openContact({}, els.openContactBtn));
+  }
+  for (const btn of document.querySelectorAll('[data-footer-contact]')) {
+    btn.addEventListener('click', () => openContact({}, btn));
+  }
+  for (const btn of document.querySelectorAll('[data-lead-type]')) {
+    btn.addEventListener('click', () => {
+      openContact(
+        { type: btn.dataset.leadType, plan: btn.dataset.leadPlan || '', niche: btn.dataset.leadNiche || '' },
+        btn
+      );
+    });
+  }
+  if (els.contactDialog) {
+    els.contactDialog.addEventListener('close', () => {
+      if (leadCtx.trigger && typeof leadCtx.trigger.focus === 'function') leadCtx.trigger.focus();
     });
   }
   if (els.cdClose) els.cdClose.addEventListener('click', () => els.contactDialog.close());
@@ -449,19 +513,20 @@
       const qs = new URLSearchParams(window.location.search);
       for (const k of ['utm_source', 'utm_medium', 'utm_campaign']) {
         const v = qs.get(k);
-        if (v) utm[k] = v.slice(0, 64);
+        if (v) utm[k.replace('utm_', '')] = v.slice(0, 64);
       }
 
       try {
-        const res = await fetch('/api/leads', {
+        const res = await fetch('/api/lead', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            type: 'b2b_setup',
+            type: leadCtx.type,
             name: String(formData.get('name') || '').trim(),
             contact: String(formData.get('contact') || '').trim(),
             email: String(formData.get('email') || '').trim(),
             niche: String(formData.get('niche') || '').trim(),
+            note: leadCtx.plan ? `Gói: ${leadCtx.plan}` : '',
             utm,
           }),
         });
@@ -471,8 +536,7 @@
           els.contactError.hidden = false;
           return;
         }
-        els.contactSuccess.textContent = `Đã ghi nhận yêu cầu (${json.orderCode}). Đội ngũ HHTech sẽ liên hệ sớm nhất.`;
-        els.contactSuccess.hidden = false;
+        renderLeadSuccess(json, leadCtx.type);
         els.contactForm.reset();
       } catch {
         els.contactError.textContent = 'Lỗi kết nối máy chủ, vui lòng thử lại sau.';
@@ -500,6 +564,9 @@
       if (evt.target === els.legalDialog) els.legalDialog.close();
     });
   }
+
+  const yearEl = document.getElementById('footer-year');
+  if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
   bootstrap();
 })();
