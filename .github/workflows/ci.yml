@@ -1,0 +1,62 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# One run per ref: a new push to a PR cancels its stale run; pushes to main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # web/db.mjs uses node:sqlite, so Node 22.13+ is required (same major as the node:22-alpine image in docker-compose.yml).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Syntax check (server + browser JS)
+        run: |
+          set -e
+          for f in web/*.mjs web/public/*.js; do node --check "$f"; done
+      - name: docker-compose.yml parses
+        env:
+          ADMIN_API_KEY: ci-placeholder
+          WEBHOOK_SECRET: ci-placeholder
+        run: docker compose -f docker-compose.yml config -q
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/e2e/package-lock.json
+      - name: Install Playwright (tests/e2e only; the server itself has no dependencies)
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Smoke e2e (starts web/server.mjs on a temp data dir)
+        working-directory: tests/e2e
+        env:
+          SHOT_DIR: ${{ runner.temp }}/e2e-shots
+        run: npm test
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-screenshots
+          path: ${{ runner.temp }}/e2e-shots
+          if-no-files-found: ignore
+          retention-days: 7

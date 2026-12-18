@@ -1,0 +1,141 @@
+name: deploy
+
+# Deploys the site (docker-compose.yml, service hhtech-funnel) to the VPS over SSH.
+# MANUAL ONLY: Actions -> deploy -> Run workflow (pick the branch, or type a branch/tag/SHA in `ref`).
+# There is deliberately no push trigger: you choose when a version goes live.
+# Only web/, docker-compose.yml and affiliate-video-plan.json are pushed (git archive | ssh tar -x), so the VPS needs
+# no git and no deploy key, and the VPS's .env and the Docker volume `funnel-data` (SQLite) are never touched.
+# Without the required secrets the run succeeds with a notice and does nothing.
+#
+# Secrets (Settings -> Secrets and variables -> Actions). None of them live in the repo:
+#   DEPLOY_SSH_HOST    VPS IP or host name
+#   DEPLOY_SSH_USER    login user (member of the docker group)
+#   DEPLOY_SSH_KEY     private key (PEM / OpenSSH) allowed to log in as that user
+#   DEPLOY_APP_DIR     project folder on the VPS that holds docker-compose.yml and .env
+#                      (relative paths start at the user's $HOME), e.g. /home/cahy/dsqt/ai-money-funnel
+# Optional secrets:
+#   DEPLOY_SSH_PORT         default 22
+#   DEPLOY_SSH_KNOWN_HOSTS  output of `ssh-keyscan -H <host>` from a trusted machine; without it the host key is
+#                           fetched during the run (trust on first use)
+#   DEPLOY_DOMAIN           public domain, e.g. hhtech.cahy.io.vn (no https://); adds a final check of https://<domain>/health
+#   DEPLOY_HTTP_PORT        host port of the site, digits only; default 4010 (FUNNEL_PORT in .env)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to deploy (empty = the branch selected above)
+        required: false
+        default: ''
+
+# One deploy at a time; a newer run waits instead of killing a running deploy halfway through.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+
+      - name: Check deploy secrets
+        id: cfg
+        env:
+          HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+          USER_NAME: ${{ secrets.DEPLOY_SSH_USER }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          APP_DIR: ${{ secrets.DEPLOY_APP_DIR }}
+          DOMAIN: ${{ secrets.DEPLOY_DOMAIN }}
+        run: |
+          [ -z "$DOMAIN" ] || echo "has_domain=true" >> "$GITHUB_OUTPUT"
+          missing=""
+          [ -n "$HOST" ] || missing="$missing DEPLOY_SSH_HOST"
+          [ -n "$USER_NAME" ] || missing="$missing DEPLOY_SSH_USER"
+          [ -n "$KEY" ] || missing="$missing DEPLOY_SSH_KEY"
+          [ -n "$APP_DIR" ] || missing="$missing DEPLOY_APP_DIR"
+          if [ -n "$missing" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Deploy skipped::Missing secrets:$missing. Set them (docs/DEPLOY.md) to enable this workflow."
+            echo "Deploy skipped. Missing secrets:$missing" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy over SSH
+        if: steps.cfg.outputs.configured == 'true'
+        env:
+          HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+          USER_NAME: ${{ secrets.DEPLOY_SSH_USER }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          PORT: ${{ secrets.DEPLOY_SSH_PORT }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          APP_DIR: ${{ secrets.DEPLOY_APP_DIR }}
+          HTTP_PORT: ${{ secrets.DEPLOY_HTTP_PORT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          # Secrets pasted into the GitHub UI often carry a trailing space or newline; drop all whitespace.
+          for v in HOST USER_NAME PORT APP_DIR HTTP_PORT; do
+            printf -v "$v" '%s' "$(printf '%s' "${!v}" | tr -d '[:space:]')"
+          done
+          for v in PORT HTTP_PORT; do
+            case "${!v}" in *[!0-9]*) echo "::error::The port secret ($v) must be digits only (e.g. 4010)."; exit 1;; esac
+          done
+          SHA="$(git rev-parse HEAD)"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key
+          if [ -n "$KNOWN_HOSTS" ]; then printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else ssh-keyscan -H -p "${PORT:-22}" "$HOST" > ~/.ssh/known_hosts 2>/dev/null; fi
+          ssh_opts=(-i ~/.ssh/deploy_key -p "${PORT:-22}" -o BatchMode=yes -o StrictHostKeyChecking=yes)
+          dir="${APP_DIR#\~/}"
+          qdir="$(printf '%q' "$dir")"
+          # Push only the runtime files of this exact commit. No rm: .env and the funnel-data volume stay.
+          git archive "$SHA" web docker-compose.yml affiliate-video-plan.json \
+            | ssh "${ssh_opts[@]}" "$USER_NAME@$HOST" "mkdir -p $qdir && tar -x -C $qdir"
+          ssh "${ssh_opts[@]}" "$USER_NAME@$HOST" bash -s -- "$SHA" "$dir" "${HTTP_PORT:-4010}" <<'REMOTE'
+          set -euo pipefail
+          sha="$1"; dir="$2"; port="$3"
+          cd "$dir"
+          [ -f .env ] || { echo "::error::$dir/.env is missing on the VPS (copy .env.example and fill it in once)."; exit 1; }
+          # ./web is bind-mounted, so new files are live at once, but server.mjs keeps its static-file list in memory:
+          # recreate the container so the new server.mjs and the compose file take effect.
+          docker compose up -d --force-recreate hhtech-funnel </dev/null
+          ok=0
+          for _ in $(seq 1 20); do
+            if curl -fsS --max-time 10 "http://127.0.0.1:$port/health" >/dev/null; then ok=1; break; fi
+            sleep 3
+          done
+          if [ "$ok" != 1 ]; then
+            docker compose ps || true
+            docker compose logs --tail=40 hhtech-funnel || true
+            echo "::error::http://127.0.0.1:$port/health did not answer on the VPS"
+            exit 1
+          fi
+          echo "hhtech-funnel is healthy on 127.0.0.1:$port ($sha)"
+          REMOTE
+          rm -f ~/.ssh/deploy_key
+
+      - name: Check the public site answers
+        if: steps.cfg.outputs.configured == 'true' && steps.cfg.outputs.has_domain == 'true'
+        env:
+          DOMAIN: ${{ secrets.DEPLOY_DOMAIN }}
+        run: |
+          DOMAIN="$(printf '%s' "$DOMAIN" | tr -d '[:space:]')"
+          for i in $(seq 1 15); do
+            if curl -fsS --max-time 10 "https://$DOMAIN/health" >/dev/null; then
+              echo "Site is up: https://$DOMAIN" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 4
+          done
+          echo "::error::https://$DOMAIN/health did not answer after the deploy"
+          exit 1
