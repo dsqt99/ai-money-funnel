@@ -246,14 +246,48 @@
     els.editAffUrl.value = source.affiliate_url || '';
     els.editAudience.value = source.target_audience || '';
     els.editNotes.value = source.notes || '';
+    editModalOpener = document.activeElement;
     els.editModal.hidden = false;
     els.editModal.setAttribute('aria-hidden', 'false');
+    els.editName.focus();
   }
 
+  let editModalOpener = null;
+
   function closeEditModal() {
+    if (els.editModal.hidden) return;
     els.editModal.hidden = true;
     els.editModal.setAttribute('aria-hidden', 'true');
+    const opener = editModalOpener;
+    editModalOpener = null;
+    if (opener && opener.isConnected && !opener.disabled) opener.focus();
   }
+
+  document.addEventListener('keydown', (evt) => {
+    if (els.editModal.hidden) return;
+    if (evt.key === 'Escape') {
+      evt.preventDefault();
+      closeEditModal();
+      return;
+    }
+    if (evt.key !== 'Tab') return;
+    const focusable = Array.from(
+      els.editModal.querySelectorAll('button, input, select, textarea, a[href]')
+    ).filter((n) => !n.disabled && n.type !== 'hidden' && n.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (!els.editModal.contains(document.activeElement)) {
+      evt.preventDefault();
+      first.focus();
+    } else if (evt.shiftKey && document.activeElement === first) {
+      evt.preventDefault();
+      last.focus();
+    } else if (!evt.shiftKey && document.activeElement === last) {
+      evt.preventDefault();
+      first.focus();
+    }
+  });
 
   const SOURCE_COLS = 8;
 
@@ -414,6 +448,7 @@
       const delBtn = el('button', 'btn-danger', 'Xóa');
       delBtn.setAttribute('type', 'button');
       delBtn.addEventListener('click', async () => {
+        if (!window.confirm(`Xóa nguồn "${s.name}"? Hành động này không thể hoàn tác.`)) return;
         delBtn.disabled = true;
         try {
           await apiJson('/api/admin/sources/delete', {
