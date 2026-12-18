@@ -1267,13 +1267,18 @@ button {
 .th-sort:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 th[aria-sort='ascending'] .th-sort::after { content: '▲'; font-size: 9px; color: var(--cyan); }
 th[aria-sort='descending'] .th-sort::after { content: '▼'; font-size: 9px; color: var(--cyan); }
-.data-table .cell-name { min-width: 200px; }
+.data-table .cell-name { min-width: 160px; }
 .data-table .cell-name .source-title { display: block; margin-bottom: 6px; font-size: 14px; }
-.data-table .cell-commission { min-width: 130px; color: var(--text-muted); }
-.data-table .cell-link { min-width: 250px; }
+.data-table .cell-commission { min-width: 110px; color: var(--text-muted); }
+.data-table .cell-link { min-width: 220px; }
+.data-table .cell-link .quick-link-row { display: flex; gap: 6px; align-items: center; }
+.data-table .cell-link .quick-link-row .text-input { min-width: 0; flex: 1 1 auto; }
+.data-table .cell-link .quick-link-row button { flex: 0 0 auto; white-space: nowrap; }
+.data-table th, .data-table td { padding: 12px 10px; }
 .data-table .cell-link .quick-link-row { margin-top: 6px; }
-.row-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 150px; }
-.row-actions > * { flex: 0 0 auto; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 170px; }
+.row-actions > * { flex: 0 0 auto; white-space: nowrap; }
+.row-actions > .btn-primary { flex: 1 1 100%; }
 
 @media (max-width: 860px) {
   .filter-field { flex: 1 1 140px; min-width: 0; }
