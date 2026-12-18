@@ -203,8 +203,57 @@
             </div>
           </div>
 
-          <div id="sources-grid" class="sources-grid">
-            <div class="empty-box">Đang tải danh sách nguồn Affiliate...</div>
+          <div class="table-filters" id="sources-filters">
+            <label class="filter-field" for="source-filter-category">
+              <span>Nhóm ngách</span>
+              <select id="source-filter-category" class="select-input">
+                <option value="">Tất cả nhóm</option>
+                <option value="AI &amp; Automation">AI &amp; Automation</option>
+                <option value="Crypto &amp; Quant">Crypto &amp; Quant</option>
+                <option value="Forex &amp; Prop">Forex &amp; Prop</option>
+                <option value="VPS &amp; GPU Cloud">VPS &amp; GPU Cloud</option>
+              </select>
+            </label>
+            <label class="filter-field" for="source-filter-link">
+              <span>Link Affiliate</span>
+              <select id="source-filter-link" class="select-input">
+                <option value="">Tất cả</option>
+                <option value="linked">Đã gắn link thật</option>
+                <option value="missing">Chưa có link Aff</option>
+              </select>
+            </label>
+            <label class="filter-field" for="source-sort">
+              <span>Sắp xếp</span>
+              <select id="source-sort" class="select-input">
+                <option value="name:asc">Tên A → Z</option>
+                <option value="name:desc">Tên Z → A</option>
+                <option value="clicks:desc">Nhiều click nhất</option>
+                <option value="plan_count:desc">Nhiều plan nhất</option>
+                <option value="last_scanned_at:desc">Quét gần nhất</option>
+                <option value="last_scanned_at:asc">Quét lâu nhất / chưa quét</option>
+              </select>
+            </label>
+            <span class="table-count tabular" id="sources-count" aria-live="polite"></span>
+          </div>
+
+          <div class="table-wrap" id="sources-table-wrap">
+            <table class="data-table" id="sources-table">
+              <thead>
+                <tr>
+                  <th scope="col" data-sort="name" aria-sort="none"><button type="button" class="th-sort">Nguồn / Đối tác</button></th>
+                  <th scope="col" data-sort="category" aria-sort="none"><button type="button" class="th-sort">Nhóm</button></th>
+                  <th scope="col" data-sort="commission" aria-sort="none"><button type="button" class="th-sort">Hoa hồng</button></th>
+                  <th scope="col">Link Affiliate</th>
+                  <th scope="col" data-sort="clicks" aria-sort="none" class="num"><button type="button" class="th-sort">Clicks</button></th>
+                  <th scope="col" data-sort="plan_count" aria-sort="none" class="num"><button type="button" class="th-sort">Plan</button></th>
+                  <th scope="col" data-sort="last_scanned_at" aria-sort="none"><button type="button" class="th-sort">Quét lần cuối</button></th>
+                  <th scope="col" class="col-actions">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="sources-grid">
+                <tr class="state-row"><td colspan="8"><div class="empty-box">Đang tải danh sách nguồn Affiliate...</div></td></tr>
+              </tbody>
+            </table>
           </div>
         </section>
 

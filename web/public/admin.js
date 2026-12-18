@@ -5,6 +5,8 @@
     authenticated: false,
     activeTab: 'sources',
     sources: [],
+    sourcesLoaded: false,
+    sourceSort: { key: 'name', dir: 'asc' },
     researchHistory: [],
     plans: [],
     candidates: [],
@@ -57,6 +59,10 @@
     srcAudience: document.getElementById('src-audience'),
     srcNotes: document.getElementById('src-notes'),
     sourcesGrid: document.getElementById('sources-grid'),
+    sourcesCount: document.getElementById('sources-count'),
+    sourceFilterCategory: document.getElementById('source-filter-category'),
+    sourceFilterLink: document.getElementById('source-filter-link'),
+    sourceSort: document.getElementById('source-sort'),
 
     researchForm: document.getElementById('research-form'),
     resSourceSelect: document.getElementById('res-source-select'),
@@ -249,56 +255,106 @@
     els.editModal.setAttribute('aria-hidden', 'true');
   }
 
+  const SOURCE_COLS = 8;
+
+  function sourceStateRow(message) {
+    const tr = el('tr', 'state-row');
+    const td = el('td');
+    td.setAttribute('colspan', String(SOURCE_COLS));
+    td.appendChild(el('div', 'empty-box', message));
+    tr.appendChild(td);
+    return tr;
+  }
+
+  function cmpSource(key, dir) {
+    const mul = dir === 'desc' ? -1 : 1;
+    return (a, b) => {
+      let x = a[key];
+      let y = b[key];
+      if (key === 'clicks' || key === 'plan_count') {
+        x = Number(x || 0);
+        y = Number(y || 0);
+        return (x - y) * mul || String(a.name).localeCompare(String(b.name), 'vi');
+      }
+      x = String(x || '');
+      y = String(y || '');
+      // Empty values (e.g. never scanned) always sort as the lowest value.
+      return x.localeCompare(y, 'vi', { numeric: true, sensitivity: 'base' }) * mul;
+    };
+  }
+
+  function syncSortHeaders() {
+    document.querySelectorAll('#sources-table th[data-sort]').forEach((th) => {
+      const active = th.getAttribute('data-sort') === state.sourceSort.key;
+      th.setAttribute('aria-sort', active ? (state.sourceSort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+    });
+    const val = `${state.sourceSort.key}:${state.sourceSort.dir}`;
+    const opt = Array.from(els.sourceSort.options).find((o) => o.value === val);
+    els.sourceSort.value = opt ? val : '';
+  }
+
   function renderSourcesGrid() {
+    if (!state.sourcesLoaded) {
+      els.sourcesGrid.replaceChildren(sourceStateRow('Đang tải danh sách nguồn Affiliate...'));
+      return;
+    }
     const q = (els.sourceSearch.value || '').trim().toLowerCase();
+    const cat = els.sourceFilterCategory.value;
+    const link = els.sourceFilterLink.value;
     const filtered = state.sources.filter((s) => {
+      if (cat && s.category !== cat) return false;
+      if (link === 'linked' && !s.affiliate_url) return false;
+      if (link === 'missing' && s.affiliate_url) return false;
       if (!q) return true;
       const hay = `${s.name} ${s.slug} ${s.tag} ${s.category} ${s.commission}`.toLowerCase();
       return hay.includes(q);
     });
+    filtered.sort(cmpSource(state.sourceSort.key, state.sourceSort.dir));
+    syncSortHeaders();
+    els.sourcesCount.textContent = `${filtered.length}/${state.sources.length} nguồn`;
 
     if (filtered.length === 0) {
-      els.sourcesGrid.replaceChildren(el('div', 'empty-box', 'Không có nguồn Affiliate nào khớp tìm kiếm.'));
+      els.sourcesGrid.replaceChildren(
+        sourceStateRow(
+          state.sources.length === 0
+            ? 'Chưa có nguồn Affiliate nào. Bấm "+ Thêm nguồn Affiliate mới" để bắt đầu.'
+            : 'Không có nguồn Affiliate nào khớp bộ lọc / tìm kiếm.'
+        )
+      );
       return;
     }
 
-    const cards = filtered.map((s) => {
-      const card = el('article', 'source-card');
-      card.setAttribute('data-category', mapCategoryKey(s.category));
+    const rows = filtered.map((s) => {
+      const tr = el('tr', 'source-row');
+      tr.setAttribute('data-category', mapCategoryKey(s.category));
+      const cell = (label, cls) => {
+        const td = el('td', cls || '');
+        td.setAttribute('data-label', label);
+        tr.appendChild(td);
+        return td;
+      };
 
-      const top = el('div', 'source-top');
-      const left = el('div');
-      const badges = el('div', 'badges-row');
-      badges.appendChild(el('span', 'pill pill-cyan', `/go/${s.slug}`));
-      badges.appendChild(el('span', 'pill', s.tag));
-      badges.appendChild(
-        el(
-          'span',
-          `pill ${s.affiliate_url ? 'pill-ok' : 'pill-pending'}`,
-          s.affiliate_url ? 'Đã gắn link thật' : 'Chưa có link Aff'
-        )
-      );
-      left.appendChild(badges);
-      left.appendChild(el('h3', 'source-title', s.name));
-      top.appendChild(left);
-      top.appendChild(el('span', 'pill tabular', `${s.clicks || 0} clicks`));
-      card.appendChild(top);
+      const nameTd = cell('Nguồn / Đối tác', 'cell-name');
+      nameTd.appendChild(el('strong', 'source-title', s.name));
+      const sub = el('div', 'badges-row');
+      sub.appendChild(el('span', 'pill pill-cyan', `/go/${s.slug}`));
+      if (s.tag) sub.appendChild(el('span', 'pill', s.tag));
+      nameTd.appendChild(sub);
 
-      card.appendChild(
-        el(
-          'div',
-          'source-meta',
-          `${s.commission || 'Chưa ghi hoa hồng'} · Plan: ${s.plan_count || 0} · Quét: ${s.last_scanned_at ? s.last_scanned_at.slice(0, 16).replace('T', ' ') : 'Chưa quét'}`
-        )
-      );
+      cell('Nhóm').appendChild(el('span', 'cat-dot', s.category || '—'));
+      cell('Hoa hồng', 'cell-commission').textContent = s.commission || 'Chưa ghi hoa hồng';
 
       // Quick affiliate link save bar
+      const linkTd = cell('Link Affiliate', 'cell-link');
+      linkTd.appendChild(
+        el('span', `pill ${s.affiliate_url ? 'pill-ok' : 'pill-pending'}`, s.affiliate_url ? 'Đã gắn link thật' : 'Chưa có link Aff')
+      );
       const linkRow = el('div', 'quick-link-row');
       const linkInput = el('input', 'text-input');
       linkInput.setAttribute('type', 'url');
-      linkInput.setAttribute('placeholder', 'Dán link Affiliate https://...');
+      linkInput.setAttribute('placeholder', 'Dán link https://...');
+      linkInput.setAttribute('aria-label', `Link Affiliate của ${s.name}`);
       linkInput.value = s.affiliate_url || '';
-
       const saveLinkBtn = el('button', 'btn-secondary', 'Lưu link');
       saveLinkBtn.setAttribute('type', 'button');
       saveLinkBtn.addEventListener('click', async () => {
@@ -319,14 +375,19 @@
           saveLinkBtn.textContent = 'Lưu link';
         }
       });
-
       linkRow.appendChild(linkInput);
       linkRow.appendChild(saveLinkBtn);
-      card.appendChild(linkRow);
+      linkTd.appendChild(linkRow);
+
+      cell('Clicks', 'num tabular').textContent = String(s.clicks || 0);
+      cell('Plan', 'num tabular').textContent = String(s.plan_count || 0);
+      cell('Quét lần cuối', 'tabular').textContent = s.last_scanned_at
+        ? s.last_scanned_at.slice(0, 16).replace('T', ' ')
+        : 'Chưa quét';
 
       // Actions
-      const actions = el('div', 'source-actions');
-      const leftBtns = el('div', 'actions-left');
+      const actions = cell('Thao tác', 'col-actions');
+      const wrap = el('div', 'row-actions');
 
       const researchBtn = el('button', 'btn-primary', 'Quét + Lập Plan AI');
       researchBtn.setAttribute('type', 'button');
@@ -339,16 +400,15 @@
       editBtn.setAttribute('type', 'button');
       editBtn.addEventListener('click', () => openEditModal(s));
 
-      leftBtns.appendChild(researchBtn);
-      leftBtns.appendChild(editBtn);
+      wrap.appendChild(researchBtn);
+      wrap.appendChild(editBtn);
 
-      const rightBtns = el('div', 'actions-right');
       if (s.signup_url) {
         const signupLink = el('a', 'btn-secondary', 'Lấy link Aff');
         signupLink.setAttribute('href', s.signup_url);
         signupLink.setAttribute('target', '_blank');
         signupLink.setAttribute('rel', 'noopener noreferrer');
-        rightBtns.appendChild(signupLink);
+        wrap.appendChild(signupLink);
       }
 
       const delBtn = el('button', 'btn-danger', 'Xóa');
@@ -368,16 +428,13 @@
           delBtn.disabled = false;
         }
       });
-      rightBtns.appendChild(delBtn);
+      wrap.appendChild(delBtn);
+      actions.appendChild(wrap);
 
-      actions.appendChild(leftBtns);
-      actions.appendChild(rightBtns);
-      card.appendChild(actions);
-
-      return card;
+      return tr;
     });
 
-    els.sourcesGrid.replaceChildren(...cards);
+    els.sourcesGrid.replaceChildren(...rows);
   }
 
   function renderResearchView() {
@@ -593,6 +650,7 @@
       apiJson('/api/admin/candidates'),
     ]);
     state.sources = srcData.sources || [];
+    state.sourcesLoaded = true;
     state.researchHistory = resData.research || [];
     state.plans = planData.plans || [];
     state.candidates = candData.candidates || [];
@@ -845,6 +903,21 @@
   });
 
   els.sourceSearch.addEventListener('input', renderSourcesGrid);
+  els.sourceFilterCategory.addEventListener('change', renderSourcesGrid);
+  els.sourceFilterLink.addEventListener('change', renderSourcesGrid);
+  els.sourceSort.addEventListener('change', () => {
+    const [key, dir] = els.sourceSort.value.split(':');
+    state.sourceSort = { key, dir };
+    renderSourcesGrid();
+  });
+  document.querySelectorAll('#sources-table th[data-sort] .th-sort').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.parentElement.getAttribute('data-sort');
+      const dir = state.sourceSort.key === key && state.sourceSort.dir === 'asc' ? 'desc' : 'asc';
+      state.sourceSort = { key, dir };
+      renderSourcesGrid();
+    });
+  });
   els.toggleAddSourceBtn.addEventListener('click', () => {
     els.addSourceWrap.hidden = !els.addSourceWrap.hidden;
     state.slugEditedManually = false;
