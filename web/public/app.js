@@ -147,6 +147,16 @@
     window.dispatchEvent(new CustomEvent('hhtech:focus-product'));
   }
 
+  function trackEvent(name, data) {
+    try {
+      if (window.umami && typeof window.umami.track === 'function') {
+        window.umami.track(name, data);
+      }
+    } catch {
+      // ignore analytics errors
+    }
+  }
+
   // CodexRUI-inspired Sliding Pill Lens for Top Navigation
   function positionNavLens(target) {
     if (!els.navPillLens || !els.mainNav || !target) return;
@@ -243,6 +253,7 @@
     els.pdHighlights.replaceChildren(...items);
     els.pdCtaLabel.textContent = product.cta_text || 'Trải nghiệm ngay';
     els.pdGoLink.href = buildTrackedGoUrl(product.go_url, 'quickview', product.slug);
+    trackEvent('product_quickview', { slug: String(product.slug || '') });
     if (typeof els.productDialog.showModal === 'function') {
       els.productDialog.showModal();
     }
@@ -471,6 +482,7 @@
     }
     els.contactError.hidden = true;
     els.contactSuccess.hidden = true;
+    trackEvent('contact_open', { type: leadCtx.type, plan: leadCtx.plan || 'general' });
     els.contactDialog.showModal();
   }
 
@@ -537,6 +549,7 @@
           return;
         }
         renderLeadSuccess(json, leadCtx.type);
+        trackEvent('lead_submit', { type: leadCtx.type, plan: leadCtx.plan || 'general' });
         els.contactForm.reset();
       } catch {
         els.contactError.textContent = 'Lỗi kết nối máy chủ, vui lòng thử lại sau.';

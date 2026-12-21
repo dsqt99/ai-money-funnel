@@ -120,6 +120,10 @@
             <span>04. Săn kèo mới (Hunter)</span>
             <span class="tab-badge tabular" id="hunter-count-badge">0</span>
           </button>
+          <button type="button" class="tab-btn" data-tab="analytics" role="tab" aria-selected="false">
+            <span>05. Traffic &amp; Clicks</span>
+            <span class="tab-badge tabular" id="analytics-clicks-badge">0</span>
+          </button>
         </div>
 
         <!-- TAB 1: AFFILIATE SOURCES & LINK DB -->
@@ -437,6 +441,195 @@
 
           <div id="candidates-grid" class="sources-grid">
             <div class="empty-box">Đang tải danh sách kèo ngách đã săn...</div>
+          </div>
+        </section>
+
+        <!-- TAB 5: TRAFFIC & AFFILIATE CLICKS ANALYTICS -->
+        <section id="tab-analytics" class="tab-panel" role="tabpanel" hidden>
+          <div class="panel-toolbar analytics-toolbar">
+            <div class="filter-group">
+              <label class="filter-field" for="analytics-range">
+                <span>Khoảng thời gian</span>
+                <select id="analytics-range" class="select-input">
+                  <option value="1">Hôm nay (24 giờ)</option>
+                  <option value="7" selected>7 ngày qua</option>
+                  <option value="30">30 ngày qua</option>
+                  <option value="90">90 ngày qua</option>
+                </select>
+              </label>
+              <button type="button" class="btn-ghost" id="refresh-analytics-btn">Làm mới số liệu</button>
+            </div>
+            <div class="analytics-meta-actions">
+              <span class="status-pill" id="umami-status-pill">Umami: đang kiểm tra</span>
+              <a class="btn-secondary" id="open-umami-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Mở Umami Dashboard</a>
+            </div>
+          </div>
+
+          <div class="analytics-kpi-grid" id="analytics-kpis">
+            <div class="kpi-mini">
+              <span>ĐANG TRUY CẬP</span>
+              <strong class="tabular text-emerald" id="an-active">–</strong>
+            </div>
+            <div class="kpi-mini">
+              <span>VISITORS (UMAMI)</span>
+              <strong class="tabular" id="an-visitors">–</strong>
+            </div>
+            <div class="kpi-mini">
+              <span>PAGEVIEWS (UMAMI)</span>
+              <strong class="tabular text-cyan" id="an-pageviews">–</strong>
+            </div>
+            <div class="kpi-mini">
+              <span>CLICK AFF THẬT</span>
+              <strong class="tabular text-gold" id="an-human-clicks">0</strong>
+            </div>
+            <div class="kpi-mini">
+              <span>NGƯỜI BẤM DUY NHẤT</span>
+              <strong class="tabular" id="an-unique-clickers">0</strong>
+            </div>
+            <div class="kpi-mini">
+              <span>BOT ĐÃ LỌC</span>
+              <strong class="tabular" id="an-bot-clicks">0</strong>
+            </div>
+          </div>
+
+          <div class="bezel-outer analytics-panel-wrap">
+            <div class="bezel-inner analytics-panel-core">
+              <div class="analytics-panel-head">
+                <div>
+                  <span class="mono-label">XU HƯỚNG TRAFFIC &amp; CLICK (UTC+7)</span>
+                  <h2>Biểu đồ Pageviews &amp; Click Affiliate thật</h2>
+                </div>
+                <div class="analytics-legend" aria-hidden="true">
+                  <span class="legend-item"><i class="legend-dot is-cyan"></i>Pageviews</span>
+                  <span class="legend-item"><i class="legend-dot is-gold"></i>Human Clicks</span>
+                </div>
+              </div>
+              <div id="analytics-chart" class="analytics-chart" aria-label="Biểu đồ xu hướng traffic và click affiliate">
+                <div class="empty-box">Chưa có dữ liệu biểu đồ.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="analytics-split-grid">
+            <div class="bezel-outer analytics-panel-wrap">
+              <div class="bezel-inner analytics-panel-core">
+                <div class="analytics-panel-head">
+                  <div>
+                    <span class="mono-label">/GO/&lt;SLUG&gt; PERFORMANCE</span>
+                    <h2>Clicks theo từng link Affiliate</h2>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table class="data-table analytics-compact-table" id="analytics-slug-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Slug</th>
+                        <th scope="col" class="num">Thật</th>
+                        <th scope="col" class="num">Unique</th>
+                        <th scope="col" class="num">Bot</th>
+                        <th scope="col">Lần cuối</th>
+                      </tr>
+                    </thead>
+                    <tbody id="analytics-slug-body">
+                      <tr class="state-row"><td colspan="5">Chưa có dữ liệu click.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div class="bezel-outer analytics-panel-wrap">
+              <div class="bezel-inner analytics-panel-core">
+                <div class="analytics-panel-head">
+                  <div>
+                    <span class="mono-label">NGUỒN &amp; CHIẾN DỊCH</span>
+                    <h2>Top Referrers &amp; UTM Sources</h2>
+                  </div>
+                </div>
+                <div class="analytics-breakdown-stack">
+                  <div class="breakdown-block">
+                    <h3>Top Referrers (Umami)</h3>
+                    <ul class="metric-bar-list" id="an-referrers-list">
+                      <li class="metric-empty">Chưa có dữ liệu.</li>
+                    </ul>
+                  </div>
+                  <div class="breakdown-block">
+                    <h3>Top UTM Sources (Clicks thật)</h3>
+                    <ul class="metric-bar-list" id="an-utm-sources-list">
+                      <li class="metric-empty">Chưa có dữ liệu.</li>
+                    </ul>
+                  </div>
+                  <div class="breakdown-block">
+                    <h3>Top UTM Campaigns (Clicks thật)</h3>
+                    <ul class="metric-bar-list" id="an-utm-campaigns-list">
+                      <li class="metric-empty">Chưa có dữ liệu.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="analytics-trio-grid">
+            <div class="bezel-outer analytics-panel-wrap">
+              <div class="bezel-inner analytics-panel-core">
+                <span class="mono-label">UMAMI PAGES</span>
+                <h2 class="analytics-sub-h2">Trang xem nhiều nhất</h2>
+                <ul class="metric-bar-list" id="an-pages-list">
+                  <li class="metric-empty">Chưa có dữ liệu.</li>
+                </ul>
+              </div>
+            </div>
+            <div class="bezel-outer analytics-panel-wrap">
+              <div class="bezel-inner analytics-panel-core">
+                <span class="mono-label">UMAMI EVENTS</span>
+                <h2 class="analytics-sub-h2">Sự kiện (aff_click, lead...)</h2>
+                <ul class="metric-bar-list" id="an-events-list">
+                  <li class="metric-empty">Chưa có dữ liệu.</li>
+                </ul>
+              </div>
+            </div>
+            <div class="bezel-outer analytics-panel-wrap">
+              <div class="bezel-inner analytics-panel-core">
+                <span class="mono-label">AUDIENCE</span>
+                <h2 class="analytics-sub-h2">Quốc gia &amp; Thiết bị</h2>
+                <div class="analytics-breakdown-stack">
+                  <ul class="metric-bar-list" id="an-countries-list">
+                    <li class="metric-empty">Chưa có dữ liệu quốc gia.</li>
+                  </ul>
+                  <ul class="metric-bar-list" id="an-devices-list">
+                    <li class="metric-empty">Chưa có dữ liệu thiết bị.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bezel-outer analytics-panel-wrap">
+            <div class="bezel-inner analytics-panel-core">
+              <div class="analytics-panel-head">
+                <div>
+                  <span class="mono-label">LIVE FEED (50 LƯỢT GẦN NHẤT)</span>
+                  <h2>Nhật ký click /go/&lt;slug&gt; gần đây</h2>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table analytics-compact-table" id="analytics-recent-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Thời gian</th>
+                      <th scope="col">Slug</th>
+                      <th scope="col">UTM</th>
+                      <th scope="col">Referrer</th>
+                      <th scope="col">Thiết bị / Loại</th>
+                    </tr>
+                  </thead>
+                  <tbody id="analytics-recent-body">
+                    <tr class="state-row"><td colspan="5">Chưa có lượt click nào.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </section>
       </div>

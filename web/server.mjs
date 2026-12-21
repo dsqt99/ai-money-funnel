@@ -30,11 +30,19 @@ import {
 } from './db.mjs';
 import { scanProductPage, runWebSearch, generateContextAndPlans } from './research.mjs';
 import { CURATED_NICHE_CANDIDATES, huntAffiliateCandidates } from './hunter.mjs';
+import {
+  UUID_RE,
+  isBotUserAgent,
+  hashClientIp,
+  summarizeClicks,
+  createUmamiClient,
+} from './analytics.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
 const DATA_DIR = path.resolve(process.env.DATA_DIR || '/data');
 const PORT = Number(process.env.PORT || 4010);
+const HOST = (process.env.HOST || '0.0.0.0').trim();
 
 const ADMIN_API_KEY = (process.env.ADMIN_API_KEY || '').trim();
 const WEBHOOK_SECRET = (process.env.WEBHOOK_SECRET || '').trim();
@@ -46,6 +54,25 @@ const LITELLM_MODEL = (process.env.LITELLM_MODEL || 'Qwen/Qwen4-35B-A3B-FP8').tr
 const ACCESSTRADE_API_TOKEN = (process.env.ACCESSTRADE_API_TOKEN || '').trim();
 const IMPACT_ACCOUNT_SID = (process.env.IMPACT_ACCOUNT_SID || '').trim();
 const IMPACT_AUTH_TOKEN = (process.env.IMPACT_AUTH_TOKEN || '').trim();
+const UMAMI_INTERNAL_URL = (process.env.UMAMI_INTERNAL_URL || '').trim();
+const UMAMI_WEBSITE_ID = (process.env.UMAMI_WEBSITE_ID || '').trim();
+const UMAMI_API_USERNAME = (process.env.UMAMI_API_USERNAME || 'admin').trim();
+const UMAMI_API_PASSWORD = (process.env.UMAMI_API_PASSWORD || '').trim();
+const UMAMI_PUBLIC_URL = (process.env.UMAMI_PUBLIC_URL || '').trim();
+const SITE_DOMAIN = (process.env.SITE_DOMAIN || 'hhtech.cahy.io.vn').trim();
+let IP_HASH_SALT = WEBHOOK_SECRET || ADMIN_API_KEY;
+if (!IP_HASH_SALT) {
+  console.warn('Generating ephemeral IP_HASH_SALT (WEBHOOK_SECRET/ADMIN_API_KEY not set). Instance-isolated!');
+  IP_HASH_SALT = crypto.randomBytes(32).toString('hex');
+}
+const umamiClient = createUmamiClient({
+  internalUrl: UMAMI_INTERNAL_URL,
+  websiteId: UMAMI_WEBSITE_ID,
+  username: UMAMI_API_USERNAME,
+  password: UMAMI_API_PASSWORD,
+  siteDomain: SITE_DOMAIN,
+});
+const ALLOWED_ANALYTICS_DAYS = new Set([1, 7, 30, 90]);
 const PLAN_CATALOG_FILE = fs.existsSync('/config/affiliate-video-plan.json')
   ? '/config/affiliate-video-plan.json'
   : path.resolve(__dirname, 'affiliate-video-plan.json');
@@ -321,6 +348,7 @@ const adminWriteBuckets = new Map();
 const adminTriggerBuckets = new Map();
 const adminResearchBuckets = new Map();
 const adminHuntBuckets = new Map();
+const umamiSendBuckets = new Map();
 
 // In-memory HttpOnly cookie admin sessions (4-hour TTL)
 const ADMIN_COOKIE_NAME = 'hhtech_admin';
@@ -380,6 +408,26 @@ function sendText(res, status, text) {
     'Cache-Control': 'no-store',
   });
   res.end(text);
+}
+
+function readRawBody(req) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error('Payload too large'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      resolve(Buffer.concat(chunks).toString('utf8'));
+    });
+    req.on('error', () => reject(Object.assign(new Error('Stream error'), { status: 400 })));
+  });
 }
 
 function readJsonBody(req) {
@@ -648,13 +696,32 @@ function safeParseJson(str, fallback) {
 function getClickStats() {
   const clicks = readJsonl(CLICKS_FILE);
   const clicksBySlug = {};
+  const humanClicksBySlug = {};
+  const botClicksBySlug = {};
   const clicksByUtmSource = {};
+  let humanClicks = 0;
+  let botClicks = 0;
   for (const c of clicks) {
-    if (c.slug) clicksBySlug[c.slug] = (clicksBySlug[c.slug] || 0) + 1;
+    const isBot = c.bot === true;
+    if (isBot) botClicks += 1;
+    else humanClicks += 1;
+    if (c.slug) {
+      clicksBySlug[c.slug] = (clicksBySlug[c.slug] || 0) + 1;
+      if (isBot) botClicksBySlug[c.slug] = (botClicksBySlug[c.slug] || 0) + 1;
+      else humanClicksBySlug[c.slug] = (humanClicksBySlug[c.slug] || 0) + 1;
+    }
     const src = c.utm_source || '(direct)';
     clicksByUtmSource[src] = (clicksByUtmSource[src] || 0) + 1;
   }
-  return { totalClicks: clicks.length, clicksBySlug, clicksByUtmSource };
+  return {
+    totalClicks: clicks.length,
+    humanClicks,
+    botClicks,
+    clicksBySlug,
+    humanClicksBySlug,
+    botClicksBySlug,
+    clicksByUtmSource,
+  };
 }
 
 initDb(DATA_DIR);
@@ -736,7 +803,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/plan-catalog') {
-    if (!checkRateLimit(adminBuckets, ip, 60, 60 * 1000)) {
+    if (!checkRateLimit(adminBuckets, ip, 120, 60 * 1000)) {
       sendJson(res, 429, { ok: false, error: 'Too Many Requests' });
       return;
     }
@@ -880,7 +947,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/admin/aff-links') {
-    if (!checkRateLimit(adminBuckets, ip, 60, 60 * 1000)) {
+    if (!checkRateLimit(adminBuckets, ip, 120, 60 * 1000)) {
       sendJson(res, 429, { ok: false, error: 'Too Many Requests' });
       return;
     }
@@ -958,7 +1025,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/admin/sources') {
-    if (!checkRateLimit(adminBuckets, ip, 60, 60 * 1000)) {
+    if (!checkRateLimit(adminBuckets, ip, 120, 60 * 1000)) {
       sendJson(res, 429, { ok: false, error: 'Too Many Requests' });
       return;
     }
@@ -966,12 +1033,13 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       return;
     }
-    const { totalClicks, clicksBySlug } = getClickStats();
+    const { totalClicks, humanClicks, botClicks, humanClicksBySlug, botClicksBySlug } = getClickStats();
     const sources = listSources().map((s) => ({
       ...s,
-      clicks: clicksBySlug[s.slug] || 0,
+      clicks: humanClicksBySlug[s.slug] || 0,
+      bot_clicks: botClicksBySlug[s.slug] || 0,
     }));
-    sendJson(res, 200, { ok: true, totalClicks, sources });
+    sendJson(res, 200, { ok: true, totalClicks, humanClicks, botClicks, sources });
     return;
   }
 
@@ -1235,7 +1303,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/admin/research') {
-    if (!checkRateLimit(adminBuckets, ip, 60, 60 * 1000)) {
+    if (!checkRateLimit(adminBuckets, ip, 120, 60 * 1000)) {
       sendJson(res, 429, { ok: false, error: 'Too Many Requests' });
       return;
     }
@@ -1254,7 +1322,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/admin/plans') {
-    if (!checkRateLimit(adminBuckets, ip, 60, 60 * 1000)) {
+    if (!checkRateLimit(adminBuckets, ip, 120, 60 * 1000)) {
       sendJson(res, 429, { ok: false, error: 'Too Many Requests' });
       return;
     }
@@ -1402,7 +1470,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/admin/candidates') {
-    if (!checkRateLimit(adminBuckets, ip, 60, 60 * 1000)) {
+    if (!checkRateLimit(adminBuckets, ip, 120, 60 * 1000)) {
       sendJson(res, 429, { ok: false, error: 'Too Many Requests' });
       return;
     }
@@ -1795,6 +1863,75 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/u/script.js') {
+    if (!checkRateLimit(clickBuckets, ip, 120, 60 * 1000)) {
+      sendText(res, 429, 'Too Many Requests');
+      return;
+    }
+    const script = await umamiClient.proxyScript();
+    const buf = Buffer.from(script.body, 'utf8');
+    res.writeHead(200, {
+      ...SECURITY_HEADERS,
+      'Content-Type': 'application/javascript; charset=utf-8',
+      'Content-Length': String(buf.length),
+      'Cache-Control': 'public, max-age=300',
+    });
+    if (req.method === 'HEAD') res.end();
+    else res.end(buf);
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/u/api/send') {
+    if (!checkRateLimit(umamiSendBuckets, ip, 120, 60 * 1000)) {
+      sendJson(res, 429, { ok: false, error: 'Too Many Requests' });
+      return;
+    }
+    let rawBody;
+    try {
+      rawBody = await readRawBody(req);
+    } catch (err) {
+      sendJson(res, err.status || 400, { ok: false, error: err.message });
+      return;
+    }
+    const upstream = await umamiClient.proxySend(rawBody, req.headers, ip);
+    if (upstream.status === 204) {
+      res.writeHead(204, { ...SECURITY_HEADERS, 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+    const out = Buffer.from(upstream.body || '', 'utf8');
+    res.writeHead(upstream.status, {
+      ...SECURITY_HEADERS,
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': String(out.length),
+      'Cache-Control': 'no-store',
+    });
+    res.end(out);
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/admin/analytics') {
+    if (!checkRateLimit(adminBuckets, ip, 120, 60 * 1000)) {
+      sendJson(res, 429, { ok: false, error: 'Too Many Requests' });
+      return;
+    }
+    if (!ADMIN_API_KEY) {
+      sendJson(res, 503, { ok: false, error: 'Admin analytics disabled' });
+      return;
+    }
+    if (!isAdminRequest(req)) {
+      sendJson(res, 401, { ok: false, error: 'Unauthorized' });
+      return;
+    }
+    const rawDays = Number(reqUrl.searchParams.get('days') || '7');
+    const days = ALLOWED_ANALYTICS_DAYS.has(rawDays) ? rawDays : 7;
+    const clicks = summarizeClicks(readJsonl(CLICKS_FILE), days);
+    const umami = await umamiClient.getSummary(days);
+    const umamiPublicUrl = isValidHttpUrl(UMAMI_PUBLIC_URL) ? UMAMI_PUBLIC_URL : '';
+    sendJson(res, 200, { ok: true, rangeDays: days, clicks, umami, umamiPublicUrl });
+    return;
+  }
+
   if (req.method === 'GET' && pathname.startsWith('/go/')) {
     if (!checkRateLimit(clickBuckets, ip, 60, 60 * 1000)) {
       sendText(res, 429, 'Too Many Requests');
@@ -1828,15 +1965,43 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     const target = candidateTarget;
+    const utm_source = sanitizeStr(reqUrl.searchParams.get('utm_source') || '', 64);
+    const utm_medium = sanitizeStr(reqUrl.searchParams.get('utm_medium') || '', 64);
+    const utm_campaign = sanitizeStr(reqUrl.searchParams.get('utm_campaign') || '', 64);
+    const ref = sanitizeStr(req.headers.referer || '', 120);
+    const ua = sanitizeStr(req.headers['user-agent'] || '', 240);
+    const bot = isBotUserAgent(ua);
+    const ip_hash = hashClientIp(ip, IP_HASH_SALT);
 
     appendJsonl(CLICKS_FILE, {
       ts: new Date().toISOString(),
       slug,
-      utm_source: sanitizeStr(reqUrl.searchParams.get('utm_source') || '', 64),
-      utm_medium: sanitizeStr(reqUrl.searchParams.get('utm_medium') || '', 64),
-      utm_campaign: sanitizeStr(reqUrl.searchParams.get('utm_campaign') || '', 64),
-      ref: sanitizeStr(req.headers.referer || '', 120),
+      utm_source,
+      utm_medium,
+      utm_campaign,
+      ref,
+      ua,
+      ip_hash,
+      bot,
     });
+
+    if (!bot && umamiClient.isEnabled()) {
+      umamiClient.trackServerEvent({
+        urlPath: `${reqUrl.pathname}${reqUrl.search}`,
+        referrer: ref,
+        userAgent: ua,
+        acceptLanguage: req.headers['accept-language'] || '',
+        clientIp: ip,
+        hostname: req.headers.host || SITE_DOMAIN,
+        eventName: 'aff_click',
+        eventData: {
+          slug,
+          source: utm_source || 'direct',
+          medium: utm_medium || 'direct',
+          campaign: utm_campaign || '',
+        },
+      });
+    }
 
     res.writeHead(302, {
       ...SECURITY_HEADERS,
@@ -1848,7 +2013,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/stats') {
-    if (!checkRateLimit(adminBuckets, ip, 60, 60 * 1000)) {
+    if (!checkRateLimit(adminBuckets, ip, 120, 60 * 1000)) {
       sendJson(res, 429, { ok: false, error: 'Too Many Requests' });
       return;
     }
@@ -1870,9 +2035,20 @@ const server = http.createServer(async (req, res) => {
     }
 
     const clicksBySlug = {};
+    const humanClicksBySlug = {};
+    const botClicksBySlug = {};
     const clicksByUtmSource = {};
+    let humanClicks = 0;
+    let botClicks = 0;
     for (const c of clicks) {
-      if (c.slug) clicksBySlug[c.slug] = (clicksBySlug[c.slug] || 0) + 1;
+      const isBot = c.bot === true;
+      if (isBot) botClicks += 1;
+      else humanClicks += 1;
+      if (c.slug) {
+        clicksBySlug[c.slug] = (clicksBySlug[c.slug] || 0) + 1;
+        if (isBot) botClicksBySlug[c.slug] = (botClicksBySlug[c.slug] || 0) + 1;
+        else humanClicksBySlug[c.slug] = (humanClicksBySlug[c.slug] || 0) + 1;
+      }
       const src = c.utm_source || '(direct)';
       clicksByUtmSource[src] = (clicksByUtmSource[src] || 0) + 1;
     }
@@ -1896,7 +2072,11 @@ const server = http.createServer(async (req, res) => {
       totalLeads: leads.length,
       leadsByType,
       totalClicks: clicks.length,
+      humanClicks,
+      botClicks,
       clicksBySlug,
+      humanClicksBySlug,
+      botClicksBySlug,
       clicksByUtmSource,
       recentLeads,
     });
@@ -1926,7 +2106,12 @@ const server = http.createServer(async (req, res) => {
       sendText(res, 403, 'Forbidden');
       return;
     }
-    const content = fs.readFileSync(resolved);
+    let content = fs.readFileSync(resolved);
+    if ((pathname === '/' || pathname === '/index.html') && umamiClient.isEnabled() && UUID_RE.test(UMAMI_WEBSITE_ID)) {
+      const trackerTag = `  <script defer src="/u/script.js" data-host-url="/u" data-website-id="${UMAMI_WEBSITE_ID}"></script>\n  </body>`;
+      const html = content.toString('utf8').replace('</body>', trackerTag);
+      content = Buffer.from(html, 'utf8');
+    }
     const headers = {
       ...SECURITY_HEADERS,
       'Content-Type': contentType,
@@ -1978,6 +2163,6 @@ const server = http.createServer(async (req, res) => {
   sendText(res, 404, 'Not Found');
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`hhtech-funnel listening on 0.0.0.0:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`hhtech-funnel listening on ${HOST}:${PORT}`);
 });

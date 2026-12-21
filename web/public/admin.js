@@ -12,6 +12,8 @@
     candidates: [],
     candidateCounts: { new: 0, approved: 0, dismissed: 0 },
     hunterIntegrations: { accesstrade: false, impact: false },
+    analytics: null,
+    analyticsDays: 7,
     selectedResearch: null,
     slugEditedManually: false,
   };
@@ -32,6 +34,7 @@
     statPlans: document.getElementById('stat-plans'),
     statCandidates: document.getElementById('stat-candidates'),
     hunterCountBadge: document.getElementById('hunter-count-badge'),
+    analyticsClicksBadge: document.getElementById('analytics-clicks-badge'),
 
     tabBtns: Array.from(document.querySelectorAll('.tab-btn')),
     tabPanels: {
@@ -39,6 +42,7 @@
       research: document.getElementById('tab-research'),
       plans: document.getElementById('tab-plans'),
       hunter: document.getElementById('tab-hunter'),
+      analytics: document.getElementById('tab-analytics'),
     },
 
     sourceSearch: document.getElementById('source-search'),
@@ -90,6 +94,27 @@
     runHuntBtn: document.getElementById('run-hunt-btn'),
     apiStatusPills: document.getElementById('api-status-pills'),
     candidatesGrid: document.getElementById('candidates-grid'),
+
+    analyticsRange: document.getElementById('analytics-range'),
+    refreshAnalyticsBtn: document.getElementById('refresh-analytics-btn'),
+    umamiStatusPill: document.getElementById('umami-status-pill'),
+    openUmamiLink: document.getElementById('open-umami-link'),
+    anActive: document.getElementById('an-active'),
+    anVisitors: document.getElementById('an-visitors'),
+    anPageviews: document.getElementById('an-pageviews'),
+    anHumanClicks: document.getElementById('an-human-clicks'),
+    anUniqueClickers: document.getElementById('an-unique-clickers'),
+    anBotClicks: document.getElementById('an-bot-clicks'),
+    analyticsChart: document.getElementById('analytics-chart'),
+    analyticsSlugBody: document.getElementById('analytics-slug-body'),
+    anReferrersList: document.getElementById('an-referrers-list'),
+    anUtmSourcesList: document.getElementById('an-utm-sources-list'),
+    anUtmCampaignsList: document.getElementById('an-utm-campaigns-list'),
+    anPagesList: document.getElementById('an-pages-list'),
+    anEventsList: document.getElementById('an-events-list'),
+    anCountriesList: document.getElementById('an-countries-list'),
+    anDevicesList: document.getElementById('an-devices-list'),
+    analyticsRecentBody: document.getElementById('analytics-recent-body'),
 
     editModal: document.getElementById('edit-modal'),
     editModalClose: document.getElementById('edit-modal-close'),
@@ -413,7 +438,11 @@
       linkRow.appendChild(saveLinkBtn);
       linkTd.appendChild(linkRow);
 
-      cell('Clicks', 'num tabular').textContent = String(s.clicks || 0);
+      const clicksCell = cell('Clicks', 'num tabular');
+      clicksCell.textContent = String(s.clicks || 0);
+      if (Number(s.bot_clicks || 0) > 0) {
+        clicksCell.setAttribute('title', `Đã lọc ${s.bot_clicks} bot click`);
+      }
       cell('Plan', 'num tabular').textContent = String(s.plan_count || 0);
       cell('Quét lần cuối', 'tabular').textContent = s.last_scanned_at
         ? s.last_scanned_at.slice(0, 16).replace('T', ' ')
@@ -677,12 +706,279 @@
     els.plansList.replaceChildren(...cards);
   }
 
+  function isSafeHttpUrl(url) {
+    return typeof url === 'string' && /^https?:\/\/[^\s]+$/i.test(url.trim());
+  }
+
+  function formatShortTime(isoStr) {
+    if (!isoStr) return '–';
+    const ms = Date.parse(isoStr);
+    if (!Number.isFinite(ms)) return String(isoStr).slice(0, 16);
+    try {
+      return new Date(ms).toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return String(isoStr).slice(0, 16).replace('T', ' ');
+    }
+  }
+
+  function renderMetricBars(listEl, items, emptyText) {
+    if (!listEl) return;
+    if (!Array.isArray(items) || items.length === 0) {
+      listEl.replaceChildren(el('li', 'metric-empty', emptyText));
+      return;
+    }
+    const maxVal = Math.max(1, ...items.map((i) => Number(i.value || 0)));
+    const rows = items.map((item) => {
+      const val = Number(item.value || 0);
+      const li = el('li', 'metric-bar-row');
+      const top = el('div', 'metric-bar-top');
+      top.append(
+        el('span', 'metric-bar-label', item.label || '(direct)'),
+        el('strong', 'metric-bar-value tabular', String(val))
+      );
+      const track = el('div', 'metric-bar-track');
+      const fill = el('div', 'metric-bar-fill');
+      const pct = Math.max(3, Math.round((val / maxVal) * 100));
+      fill.style.width = `${pct}%`;
+      if (item.accent) fill.classList.add(item.accent);
+      track.appendChild(fill);
+      li.append(top, track);
+      return li;
+    });
+    listEl.replaceChildren(...rows);
+  }
+
+  function renderAnalyticsChart(dailyClicks, pvSeries) {
+    if (!els.analyticsChart) return;
+    const clickList = Array.isArray(dailyClicks) ? dailyClicks : [];
+    const pvList = Array.isArray(pvSeries) ? pvSeries : [];
+
+    if (clickList.length === 0 && pvList.length === 0) {
+      els.analyticsChart.replaceChildren(el('div', 'empty-box', 'Chưa có dữ liệu biểu đồ.'));
+      return;
+    }
+
+    const pvByLabel = new Map();
+    for (const pt of pvList) {
+      const rawX = String(pt.x || '');
+      const key = rawX.length >= 16 && state.analyticsDays === 1
+        ? rawX.slice(11, 16)
+        : rawX.slice(5, 10);
+      if (key) pvByLabel.set(key, (pvByLabel.get(key) || 0) + Number(pt.y || 0));
+    }
+
+    const points = clickList.map((d) => ({
+      label: String(d.label || ''),
+      human: Number(d.human || 0),
+      pv: Number(pvByLabel.get(String(d.label || '')) || 0),
+    }));
+
+    const maxVal = Math.max(1, ...points.flatMap((p) => [p.human, p.pv]));
+    const barsWrap = el('div', 'analytics-bars');
+    barsWrap.style.gridTemplateColumns = `repeat(${points.length}, minmax(6px, 1fr))`;
+
+    const showEvery = points.length > 32 ? Math.ceil(points.length / 10) : points.length > 14 ? Math.ceil(points.length / 7) : 1;
+
+    points.forEach((p, idx) => {
+      const col = el('div', 'analytics-bar-col');
+      col.setAttribute('title', `${p.label} — Pageviews: ${p.pv}, Human Clicks: ${p.human}`);
+      const stack = el('div', 'analytics-bar-pair');
+
+      const pvBar = el('div', 'analytics-bar is-cyan');
+      pvBar.style.height = p.pv > 0 ? `${Math.max(4, Math.round((p.pv / maxVal) * 100))}%` : '2px';
+      if (p.pv === 0) pvBar.classList.add('is-zero');
+
+      const clickBar = el('div', 'analytics-bar is-gold');
+      clickBar.style.height = p.human > 0 ? `${Math.max(4, Math.round((p.human / maxVal) * 100))}%` : '2px';
+      if (p.human === 0) clickBar.classList.add('is-zero');
+
+      stack.append(pvBar, clickBar);
+      const lbl = el('span', 'analytics-bar-label tabular', idx % showEvery === 0 || idx === points.length - 1 ? p.label : '');
+      col.append(stack, lbl);
+      barsWrap.appendChild(col);
+    });
+
+    els.analyticsChart.replaceChildren(barsWrap);
+  }
+
+  function renderAnalyticsView() {
+    if (!els.anHumanClicks) return;
+    const data = state.analytics;
+    if (!data) return;
+
+    const clicks = data.clicks || {};
+    const umami = data.umami || {};
+
+    if (els.analyticsClicksBadge) {
+      els.analyticsClicksBadge.textContent = String(clicks.humanClicks || 0);
+    }
+
+    els.anHumanClicks.textContent = String(clicks.humanClicks || 0);
+    els.anUniqueClickers.textContent = String(clicks.uniqueHumanClickers || 0);
+    els.anBotClicks.textContent = String(clicks.botClicks || 0);
+
+    if (umami.connected) {
+      els.anActive.textContent = String(umami.activeVisitors || 0);
+      els.anVisitors.textContent = String(umami.visitors || 0);
+      els.anPageviews.textContent = String(umami.pageviews || 0);
+      if (els.umamiStatusPill) {
+        els.umamiStatusPill.textContent = 'Umami: Connected';
+        els.umamiStatusPill.className = 'status-pill is-linked';
+      }
+    } else if (umami.configured) {
+      els.anActive.textContent = '–';
+      els.anVisitors.textContent = '–';
+      els.anPageviews.textContent = '–';
+      if (els.umamiStatusPill) {
+        els.umamiStatusPill.textContent = 'Umami: Offline';
+        els.umamiStatusPill.className = 'status-pill is-missing';
+      }
+    } else {
+      els.anActive.textContent = '–';
+      els.anVisitors.textContent = '–';
+      els.anPageviews.textContent = '–';
+      if (els.umamiStatusPill) {
+        els.umamiStatusPill.textContent = 'Umami: Chưa cấu hình';
+        els.umamiStatusPill.className = 'status-pill';
+      }
+    }
+
+    if (els.openUmamiLink) {
+      if (isSafeHttpUrl(data.umamiPublicUrl)) {
+        els.openUmamiLink.setAttribute('href', data.umamiPublicUrl);
+        els.openUmamiLink.hidden = false;
+      } else {
+        els.openUmamiLink.hidden = true;
+      }
+    }
+
+    renderAnalyticsChart(clicks.dailySeries || [], umami.pageviewsSeries || []);
+
+    // Slug table
+    if (els.analyticsSlugBody) {
+      const bySlug = Array.isArray(clicks.bySlug) ? clicks.bySlug : [];
+      if (bySlug.length === 0) {
+        const emptyRow = el('tr', 'state-row');
+        const td = el('td', '', 'Chưa có lượt click nào trong khoảng thời gian này.');
+        td.setAttribute('colspan', '5');
+        emptyRow.appendChild(td);
+        els.analyticsSlugBody.replaceChildren(emptyRow);
+      } else {
+        const rows = bySlug.map((row) => {
+          const tr = el('tr', '');
+          const slugTd = el('td', '');
+          slugTd.setAttribute('data-label', 'Slug');
+          slugTd.appendChild(el('code', 'slug-chip', `/go/${row.slug}`));
+          const hTd = el('td', 'num tabular text-gold', String(row.humanClicks || 0));
+          hTd.setAttribute('data-label', 'Thật');
+          const uTd = el('td', 'num tabular', String(row.uniqueClickers || 0));
+          uTd.setAttribute('data-label', 'Unique');
+          const bTd = el('td', 'num tabular', String(row.botClicks || 0));
+          bTd.setAttribute('data-label', 'Bot');
+          const tTd = el('td', 'tabular', formatShortTime(row.lastClickAt));
+          tTd.setAttribute('data-label', 'Lần cuối');
+          tr.append(slugTd, hTd, uTd, bTd, tTd);
+          return tr;
+        });
+        els.analyticsSlugBody.replaceChildren(...rows);
+      }
+    }
+
+    // Breakdown bars
+    renderMetricBars(
+      els.anReferrersList,
+      (umami.referrers || []).map((r) => ({ label: r.x || '(direct)', value: r.y, accent: 'is-cyan' })),
+      umami.connected ? 'Chưa có dữ liệu referrer.' : 'Kết nối Umami để xem referrer.'
+    );
+    renderMetricBars(
+      els.anUtmSourcesList,
+      (clicks.bySource || []).slice(0, 8).map((s) => ({ label: s.source, value: s.humanClicks, accent: 'is-gold' })),
+      'Chưa có click thật theo UTM source.'
+    );
+    renderMetricBars(
+      els.anUtmCampaignsList,
+      (clicks.byCampaign || []).slice(0, 8).map((c) => ({ label: c.campaign, value: c.humanClicks, accent: 'is-emerald' })),
+      'Chưa có click thật theo UTM campaign.'
+    );
+    renderMetricBars(
+      els.anPagesList,
+      (umami.pages || []).map((p) => ({ label: p.x || '/', value: p.y, accent: 'is-cyan' })),
+      umami.connected ? 'Chưa có dữ liệu trang.' : 'Kết nối Umami để xem trang.'
+    );
+    renderMetricBars(
+      els.anEventsList,
+      (umami.events || []).map((e) => ({ label: e.x || '(event)', value: e.y, accent: 'is-gold' })),
+      umami.connected ? 'Chưa có sự kiện nào.' : 'Kết nối Umami để xem events.'
+    );
+    renderMetricBars(
+      els.anCountriesList,
+      (umami.countries || []).slice(0, 5).map((c) => ({ label: `Quốc gia: ${c.x}`, value: c.y, accent: 'is-emerald' })),
+      umami.connected ? 'Chưa có dữ liệu quốc gia.' : 'Chưa có dữ liệu quốc gia.'
+    );
+    renderMetricBars(
+      els.anDevicesList,
+      (umami.devices || []).slice(0, 5).map((d) => ({ label: `Thiết bị: ${d.x}`, value: d.y, accent: 'is-cyan' })),
+      umami.connected ? 'Chưa có dữ liệu thiết bị.' : 'Chưa có dữ liệu thiết bị.'
+    );
+
+    // Recent clicks feed
+    if (els.analyticsRecentBody) {
+      const recent = Array.isArray(clicks.recentClicks) ? clicks.recentClicks : [];
+      if (recent.length === 0) {
+        const emptyRow = el('tr', 'state-row');
+        const td = el('td', '', 'Chưa có lượt click nào.');
+        td.setAttribute('colspan', '5');
+        emptyRow.appendChild(td);
+        els.analyticsRecentBody.replaceChildren(emptyRow);
+      } else {
+        const rows = recent.map((c) => {
+          const tr = el('tr', c.bot ? 'is-bot-row' : '');
+          const tsTd = el('td', 'tabular', formatShortTime(c.ts));
+          tsTd.setAttribute('data-label', 'Thời gian');
+          const slugTd = el('td', '');
+          slugTd.setAttribute('data-label', 'Slug');
+          slugTd.appendChild(el('code', 'slug-chip', `/go/${c.slug}`));
+          const utmParts = [c.utm_source, c.utm_medium, c.utm_campaign].filter(Boolean);
+          const utmTd = el('td', '', utmParts.length ? utmParts.join(' / ') : '(direct)');
+          utmTd.setAttribute('data-label', 'UTM');
+          const refTd = el('td', 'cell-truncate', c.ref || '–');
+          refTd.setAttribute('data-label', 'Referrer');
+          const devTd = el('td', '');
+          devTd.setAttribute('data-label', 'Thiết bị / Loại');
+          const pill = el('span', `status-pill ${c.bot ? 'is-bot' : 'is-linked'}`, c.bot ? 'Bot (đã lọc)' : c.uaSummary || 'Human');
+          devTd.appendChild(pill);
+          tr.append(tsTd, slugTd, utmTd, refTd, devTd);
+          return tr;
+        });
+        els.analyticsRecentBody.replaceChildren(...rows);
+      }
+    }
+  }
+
+  async function loadAnalytics(days = state.analyticsDays) {
+    state.analyticsDays = Number(days) || 7;
+    try {
+      const data = await apiJson(`/api/admin/analytics?days=${encodeURIComponent(String(state.analyticsDays))}`);
+      state.analytics = data;
+      renderAnalyticsView();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
   async function reloadAll() {
-    const [srcData, resData, planData, candData] = await Promise.all([
+    const [srcData, resData, planData, candData, anData] = await Promise.all([
       apiJson('/api/admin/sources'),
       apiJson('/api/admin/research'),
       apiJson('/api/admin/plans'),
       apiJson('/api/admin/candidates'),
+      apiJson(`/api/admin/analytics?days=${encodeURIComponent(String(state.analyticsDays))}`).catch(() => null),
     ]);
     state.sources = srcData.sources || [];
     state.sourcesLoaded = true;
@@ -691,12 +987,14 @@
     state.candidates = candData.candidates || [];
     state.candidateCounts = candData.counts || { new: 0, approved: 0, dismissed: 0 };
     state.hunterIntegrations = candData.integrations || { accesstrade: false, impact: false };
+    if (anData) state.analytics = anData;
     renderKpis();
     renderSourceDropdowns();
     renderSourcesGrid();
     renderResearchView();
     renderPlansList();
     renderHunterView();
+    renderAnalyticsView();
   }
 
   function isSafeHttps(url) {
@@ -1049,6 +1347,17 @@
   els.planFilterFormat.addEventListener('change', renderPlansList);
   els.planFilterStatus.addEventListener('change', renderPlansList);
   els.refreshPlansBtn.addEventListener('click', () => reloadAll().catch((e) => showToast(e.message, true)));
+
+  if (els.analyticsRange) {
+    els.analyticsRange.addEventListener('change', () => {
+      loadAnalytics(Number(els.analyticsRange.value || 7));
+    });
+  }
+  if (els.refreshAnalyticsBtn) {
+    els.refreshAnalyticsBtn.addEventListener('click', () => {
+      loadAnalytics(state.analyticsDays);
+    });
+  }
 
   if (els.candFilterStatus) {
     els.candFilterStatus.addEventListener('change', renderHunterView);

@@ -239,7 +239,7 @@ function buildLink(slug, pid, ident) {{
 const tomorrow = new Date(Date.now() + 86400000);
 const schedIso = `${{tomorrow.toISOString().slice(0, 10)}}T12:30:00.000Z`;
 const cleanTitle = String(script.title || 'HHTech Quant Video').replace(/\\s+/g, ' ').trim();
-const COMMENT_CAPABLE = new Set(['facebook', 'threads', 'x', 'instagram', 'instagram-standalone', 'linkedin', 'linkedin-page', 'bluesky']);
+const COMMENT_CAPABLE = new Set(['facebook', 'youtube', 'threads', 'x', 'instagram', 'instagram-standalone', 'linkedin', 'linkedin-page', 'bluesky']);
 
 const tagName = String(script.tag || '').trim();
 const tagId = TAG_MAP[tagName];

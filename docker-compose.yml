@@ -37,6 +37,12 @@ services:
       ACCESSTRADE_API_TOKEN: ${ACCESSTRADE_API_TOKEN:-}
       IMPACT_ACCOUNT_SID: ${IMPACT_ACCOUNT_SID:-}
       IMPACT_AUTH_TOKEN: ${IMPACT_AUTH_TOKEN:-}
+      UMAMI_INTERNAL_URL: ${UMAMI_INTERNAL_URL:-http://umami:3000}
+      UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
+      UMAMI_API_USERNAME: ${UMAMI_API_USERNAME:-admin}
+      UMAMI_API_PASSWORD: ${UMAMI_API_PASSWORD:-}
+      UMAMI_PUBLIC_URL: ${UMAMI_PUBLIC_URL:-http://localhost:4011}
+      SITE_DOMAIN: ${SITE_DOMAIN:-hhtech.cahy.io.vn}
     volumes:
       - ./web:/app:ro
       - ./affiliate-video-plan.json:/config/affiliate-video-plan.json:ro
@@ -53,8 +59,50 @@ services:
       timeout: 5s
       retries: 5
 
+  umami-db:
+    image: postgres:16-alpine
+    container_name: hhtech-umami-db
+    restart: always
+    environment:
+      POSTGRES_DB: ${UMAMI_DB_NAME:-umami}
+      POSTGRES_USER: ${UMAMI_DB_USER:-umami}
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD:?Set UMAMI_DB_PASSWORD in .env}
+    volumes:
+      - umami-db-data:/var/lib/postgresql/data
+    networks:
+      - funnel-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${UMAMI_DB_USER:-umami} -d ${UMAMI_DB_NAME:-umami}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  umami:
+    image: ghcr.io/umami-software/umami:postgresql-latest
+    container_name: hhtech-umami
+    restart: always
+    depends_on:
+      umami-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${UMAMI_DB_USER:-umami}:${UMAMI_DB_PASSWORD:?Set UMAMI_DB_PASSWORD in .env}@umami-db:5432/${UMAMI_DB_NAME:-umami}
+      APP_SECRET: ${UMAMI_APP_SECRET:?Set UMAMI_APP_SECRET in .env}
+      CLIENT_IP_HEADER: x-forwarded-for
+      DISABLE_TELEMETRY: 1
+    ports:
+      - "${UMAMI_PORT:-4011}:3000"
+    networks:
+      - funnel-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/heartbeat >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
 volumes:
   funnel-data:
+  umami-db-data:
 
 networks:
   funnel-net:

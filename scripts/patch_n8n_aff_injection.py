@@ -158,6 +158,7 @@ const cleanTitle = String(post.title || rawCaption || 'AI Update')
 
 const COMMENT_CAPABLE = new Set([
   'facebook',
+  'youtube',
   'threads',
   'x',
   'instagram',

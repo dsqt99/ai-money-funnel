@@ -241,15 +241,15 @@ export async function generateContextAndPlans({
 
   const systemPrompt = `Bạn là Giám đốc Chiến lược Nội dung & Affiliate AI/Quant của HHTech tại Việt Nam.
 Nhiệm vụ của bạn từ dữ liệu trang sản phẩm và kết quả WebSearch bên dưới:
-1. Tổng hợp bản **context_summary** (bằng tiếng Việt, súc tích, thực chiến, cấu trúc rõ 5 mục: USP nổi bật | Nỗi đau khách hàng VN | Giá & Hoa hồng/Ưu đãi thật từ dữ liệu quét | Rào cản & cách xử lý | Góc nội dung dễ ra tiền nhất).
-2. Đề xuất ĐÚNG ${safeCount} kế hoạch nội dung cụ thể (**plans**), luân phiên theo các định dạng yêu cầu (${formatList.join(', ')}), mỗi plan phải gắn tự nhiên link Affiliate sạch **${trackedShortLink}** vào cuối caption_draft và comment_draft.
+1. Tổng hợp bản **context_summary** (bằng tiếng Việt, súc tích, thực chiến, cấu trúc rõ 5 mục: USP nổi bật | Kèo so sánh đắt giá nhất (đối thủ đắt tiền / cách làm cũ vs sản phẩm này) | Giá & Hoa hồng/Ưu đãi thật | Ai nên dùng & Ai không nên dùng | Góc video so sánh dễ kéo click nhất).
+2. Đề xuất ĐÚNG ${safeCount} kế hoạch nội dung cụ thể (**plans**), luân phiên theo các định dạng yêu cầu (${formatList.join(', ')}), ĐẶC BIỆT mọi plan video PHẢI đi theo hướng **SO SÁNH TRỰC DIỆN (A vs B)** dễ hiểu cho người phổ thông (tránh giải thích kỹ thuật khô khan), gắn tự nhiên link Affiliate sạch **${trackedShortLink}** vào cuối caption_draft và comment_draft.
 
 QUY TẮC BẮT BUỘC:
-- \`hook\`: Câu mở đầu 1.8 giây Scroll-Stopper cực bén, tối đa 14 từ, đánh thẳng vào tiền/tốc độ/sai lầm thực tế (KHÔNG mở kiểu "Hôm nay mình giới thiệu...").
+- \`hook\`: Câu mở đầu 1.5 giây Scroll-Stopper cực gắt, tối đa 10 từ, đánh thẳng vào chênh lệch tiền/thời gian hoặc cảnh báo sai lầm (vd: 'Đừng trả 3 triệu/tháng khi tool này chỉ 0đ', '3 tiếng làm tay vs 30 giây bằng AI'). TUYỆT ĐỐI CẤM mở kiểu 'Hôm nay mình giới thiệu...' hay giải thích khái niệm.
 - \`format\`: Chỉ dùng một trong [${formatList.map((f) => `"${f}"`).join(', ')}].
-- \`scene_mix\`: Mảng 6 loại cảnh trong CinemaQuant [\`hook\`, \`comparison\`, \`chart\`, \`stat\`, \`point\`, \`outro\`] (chọn thứ tự hợp lý theo góc bài).
-- \`outline\`: Mảng 5–6 gạch đầu dòng cụ thể (nếu là video: dàn ý 6 cảnh; nếu là post_article/thread_series: các luận điểm chính kèm số liệu thật vừa quét).
-- \`caption_draft\`: Caption tiếng Việt tự nhiên 2–4 câu hấp dẫn, có chứa link **${trackedShortLink}** (không nhồi hashtag rác).
+- \`scene_mix\`: Mảng 6 loại cảnh trong CinemaQuant [\`hook\`, \`comparison\`, \`chart\`, \`stat\`, \`point\`, \`outro\`] (ưu tiên \`comparison\` ngay sau \`hook\`).
+- \`outline\`: Mảng 5–6 gạch đầu dòng cụ thể theo mạch SO SÁNH (Cảnh 1: Hook A vs B -> Cảnh 2: So sánh giá/tốc độ -> Cảnh 3: Biểu đồ tiết kiệm -> Cảnh 4: Ai thắng ở kèo này -> Cảnh 5: Nhược điểm thật -> Cảnh 6: Link & Kết).
+- \`caption_draft\`: Caption tiếng Việt tự nhiên 2–4 câu hấp dẫn theo góc so sánh, có chứa link **${trackedShortLink}** (không nhồi hashtag rác).
 - \`comment_draft\`: Bình luận ghim tự nhiên hướng dẫn bấm **${trackedShortLink}**.
 - \`cta_label\`: Nhãn in hoa ngắn gọn <= 8 từ hiển thị ở thẻ kết video.
 - Tuyệt đối KHÔNG dùng dấu ngoặc kép (\`"\`) bên trong giá trị chuỗi tiếng Việt (hãy dùng dấu nháy đơn \`'\` nếu cần).
@@ -277,7 +277,7 @@ Trả về DUY NHẤT JSON hợp lệ theo đúng mẫu:
     `Hoa hồng: ${source.commission || 'Chưa ghi nhận'}`,
     `Tệp khách hàng mục tiêu: ${source.target_audience || 'Dev, Trader Quant, Builder AI & Agency tại Việt Nam'}`,
     `Ghi chú nội bộ: ${source.notes || 'Không có'}`,
-    `Góc khai thác ưu tiên: ${focusAngle || 'So sánh thực tế, tiết kiệm chi phí/tăng hiệu suất, kiếm tiền thật'}`,
+    `Góc khai thác ưu tiên: ${focusAngle || 'So sánh trực diện A vs B (Giá / Thời gian / Kết quả thực tế), dễ hiểu cho người mới, hook 1.5s gây chú ý mạnh'}`,
     `URL sản phẩm gốc: ${source.product_url || 'N/A'}`,
     `--- TRÍCH ĐOẠN TRANG SẢN PHẨM ---`,
     pageExcerpt ? pageExcerpt.slice(0, 6500) : '(Không trích xuất được nội dung trực tiếp từ trang đích; hãy dựa vào kết quả WebSearch bên dưới.)',

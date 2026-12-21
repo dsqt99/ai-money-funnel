@@ -22,15 +22,19 @@ const VIEWPORTS = [[1440, 900], [768, 1024], [390, 844]];
 let server, browser;
 
 before(async () => {
-  const data = mkdtempSync(join(tmpdir(), 'hht-e2e-'));
-  server = spawn('node', ['web/server.mjs'], {
-    cwd: root, stdio: 'ignore',
-    env: { ...process.env, ADMIN_API_KEY: KEY, DATA_DIR: data, PORT },
-  });
+  if (!process.env.E2E_EXTERNAL_SERVER) {
+    const data = mkdtempSync(join(tmpdir(), 'hht-e2e-'));
+    server = spawn('node', ['web/server.mjs'], {
+      cwd: root, stdio: 'ignore',
+      env: { ...process.env, HOST: '127.0.0.1', ADMIN_API_KEY: KEY, DATA_DIR: data, PORT },
+    });
+  }
+  let up = false;
   for (let i = 0; i < 50; i++) {
-    try { if ((await fetch(`${BASE}/health`)).ok) break; } catch {}
+    try { if ((await fetch(`${BASE}/health`)).ok) { up = true; break; } } catch {}
     await new Promise((r) => setTimeout(r, 200));
   }
+  assert.ok(up, `server did not start on ${BASE}`);
   browser = await chromium.launch();
 });
 after(async () => { await browser?.close(); server?.kill(); });
@@ -233,5 +237,72 @@ test('TC-LEAD gửi form liên hệ -> 201 + mã đơn (BUG-01 /api/lead)', asyn
   await dlg.locator('button[type="submit"]').click();
   const r = await resp;
   assert.equal(r.status(), 201, 'status ' + r.status());
+  await ctx.close();
+});
+
+test('TC-ANALYTICS-AUTH unauthenticated GET /api/admin/analytics returns 401', async () => {
+  const res = await fetch(`${BASE}/api/admin/analytics?days=7`);
+  assert.equal(res.status, 401, 'expected 401, got ' + res.status);
+});
+
+test('TC-CLICK-BOT-FILTER lọc bot click & không lưu raw IP', async () => {
+  const { ctx, page } = await newPage(1440, 900);
+  await login(page);
+  await seed(page);
+
+  const humanUa = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
+  const rHuman = await fetch(`${BASE}/go/gamma-vps?utm_source=tiktok&utm_campaign=test1`, {
+    redirect: 'manual',
+    headers: { 'User-Agent': humanUa },
+  });
+  assert.equal(rHuman.status, 302);
+
+  const rBot1 = await fetch(`${BASE}/go/gamma-vps?utm_source=tiktok&utm_campaign=test1`, {
+    redirect: 'manual',
+    headers: { 'User-Agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)' },
+  });
+  assert.equal(rBot1.status, 302);
+
+  const rBot2 = await fetch(`${BASE}/go/gamma-vps?utm_source=tiktok&utm_campaign=test1`, {
+    redirect: 'manual',
+    headers: { 'User-Agent': 'curl/8.0.1' },
+  });
+  assert.equal(rBot2.status, 302);
+
+  const anRes = await page.request.get(`${BASE}/api/admin/analytics?days=7`);
+  assert.ok(anRes.ok(), 'analytics status ' + anRes.status());
+  const data = await anRes.json();
+  assert.equal(data.clicks.humanClicks, 1, 'humanClicks mismatch: ' + JSON.stringify(data.clicks));
+  assert.equal(data.clicks.botClicks, 2, 'botClicks mismatch: ' + JSON.stringify(data.clicks));
+  const gamma = data.clicks.bySlug.find((x) => x.slug === 'gamma-vps');
+  assert.ok(gamma, 'gamma-vps missing in bySlug');
+  assert.equal(gamma.humanClicks, 1);
+  assert.equal(gamma.botClicks, 2);
+  for (const row of data.clicks.recentClicks) {
+    assert.ok(!('ip' in row), 'raw ip must not be exposed');
+    assert.ok(!('ip_hash' in row), 'ip_hash must not be exposed in feed');
+  }
+  await ctx.close();
+});
+
+test('TC-ADMIN-ANALYTICS responsive 1440/768/390: tab Traffic & Clicks không tràn ngang, đổi range OK', async () => {
+  const { ctx, page, errors } = await newPage(1440, 900);
+  await login(page);
+  await page.click('.tab-btn[data-tab="analytics"]');
+  assert.equal(await page.getAttribute('.tab-btn[data-tab="analytics"]', 'aria-selected'), 'true');
+  assert.ok(await page.locator('#tab-analytics').isVisible());
+  for (const days of ['1', '30', '7']) {
+    const waitAn = page.waitForResponse((r) => r.url().includes(`/api/admin/analytics?days=${days}`));
+    await page.selectOption('#analytics-range', days);
+    const resp = await waitAn;
+    assert.equal(resp.status(), 200);
+  }
+  for (const [w, h] of VIEWPORTS) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(150);
+    assert.ok(await noHScroll(page), `analytics tab tràn ngang ở ${w}px`);
+    await shot(page, `admin-analytics-${w}`);
+  }
+  assert.deepEqual(errors, []);
   await ctx.close();
 });
